@@ -1,0 +1,122 @@
+# Phron
+
+**A weekly check-up for your Solana wallet, measured against your own rules.**
+
+Phron is for casual holders who own a few long-tail tokens and have no idea how last week actually went. Paste an address, set limits for size, cash and exit cost, and Phron checks the wallet every day and writes one calm review a week. It reports whether you kept to your own rules, how your trades compare with simply holding (labelled as hindsight), and what each way out would cost. It never says what to buy or sell.
+
+Built for the **CoinGecko x Superteam "Long Tail" hackathon**, Consumer Apps track.
+
+![Phron landing page](docs/screenshots/1-landing.png)
+
+| Today: rule rings and what needs a look | Options: what a sell costs, checked against your rules |
+| --- | --- |
+| ![Today](docs/screenshots/2-today.png) | ![Options](docs/screenshots/3-options.png) |
+
+![Weekly review](docs/screenshots/4-weekly-review.png)
+
+## What it does
+
+- **Rule rings.** Three rings, one segment per day: *Allocation* (largest single token, USDC floor), *Exposure* (token age, top-10 holder share) and *Exit-ready* (what it costs to sell a whole position). Days Phron cannot check stay grey. An unknown is never counted as a breach.
+- **"Can I sell this?"** Every token gets Jupiter quotes at 25%, 50% and 100% of the position. When there is no route, Phron says so and treats the paper value as not exit value. A token that has not traded for years is flagged as a stale price.
+- **A weekly review that adds up.** Start value, deposits, and holdings reach today's total, with the identity checked in tests. Trading is split into "if you had changed nothing", "your trades before costs" and swap costs, and labelled hindsight. Locked-in and on-paper results are shown separately.
+- **Options, not advice.** For a rule breach Phron shows trim, sell half and sell all, each with the quote, the exit cost and which rules would change. If you choose one, the server builds an unsigned Jupiter swap, simulates it, and your own wallet approves it. Leaving it as it is is always an option.
+- **Plain-words summary.** Claude Haiku rewrites the already-calculated numbers into a few sentences. The text is rejected and replaced by a deterministic template if it contains any number that is not in the verified facts, or advice words such as "should", "safe" or "recommend".
+- **Email.** A weekly review and at most one rule-break alert a day, through Resend.
+
+## How the CoinGecko API is used
+
+Phron runs on the CoinGecko **Pro API** (Analyst plan, `https://pro-api.coingecko.com/api/v3`, header `x-cg-pro-api-key`). The key stays on the server and is never sent to the browser. Everything below is wallet-level or token-level onchain data for Solana.
+
+| Endpoint | What Phron uses it for |
+| --- | --- |
+| `GET /onchain/wallets/{address}/balances?networks=solana` | Current holdings, prices and USD values. |
+| `GET /onchain/networks/solana/wallets/{address}/transfers` | Deposits and withdrawals, so they are not counted as performance. Also used to rebuild past balances (balances are current-only, so Phron replays transfers backward from today to each UTC midnight). |
+| `GET /onchain/networks/solana/wallets/{address}/trades` | The wallet's own swaps for the hold-versus-trade split and the timeline. Multi-hop swaps are collapsed per transaction. |
+| `GET /onchain/networks/solana/tokens/{mint}/ohlcv/day` | Daily closes for weekly start and end values. Uses `include_inactive_source=true` so tokens whose pools have gone quiet still get their last known price. |
+| `GET /onchain/networks/solana/tokens/{mint}/info` | Top-10 holder share, holder count, mint and freeze authority, for the Exposure ring. |
+| `GET /onchain/networks/solana/tokens/{mint}/pools` | Pool creation time, for token age. |
+| `GET /simple/price` | The USDC rate, so values can be shown in another currency. |
+
+Notes from using it for real:
+
+- Wallet history windows are at most 30 days, so Phron pages through 29-day windows.
+- Unpriced tokens come back with no price, name or symbol. Phron lists them and leaves them out of every total instead of guessing.
+- Onchain prices are USD only. Fiat display converts with the USDC rate.
+- Every screen that shows CoinGecko data carries **"Powered by CoinGecko API"** linked to the API page with a `utm_source=phron` tag, following CoinGecko's attribution guide. Exit quotes are credited to Jupiter, not CoinGecko.
+
+## How Solana is used
+
+- **Wallet data.** Everything is read from a public Solana address. No signing is needed to look around.
+- **Sign-in with Solana.** Saving rules, an email address or tracking a wallet requires a signed message. The server issues a single-use nonce, verifies the ed25519 signature (`tweetnacl`) against the address, and returns an HMAC-signed 7-day session. Reading stays open by address. Only a wallet that signed in is stored.
+- **Exit quotes.** Jupiter's quote API prices a sell at each size. "No route" is handled as a first-class result.
+- **Swaps.** For a chosen option the server asks Jupiter to build the swap, gets back an **unsigned** versioned transaction, and dry-runs it with `simulateTransaction` on a Solana RPC (`@solana/web3.js`). The browser then asks the user's wallet (Phantom, Solflare or Backpack) to `signAndSendTransaction`. Phron never holds a key and cannot move funds.
+
+## Run it locally
+
+You need Node 22+, Docker (for Postgres) and a CoinGecko Pro API key.
+
+```bash
+# 1. Postgres
+docker run -d --name phron-db -e POSTGRES_USER=phron -e POSTGRES_PASSWORD=phron \
+  -e POSTGRES_DB=phron -p 5432:5432 postgres:16-alpine
+
+# 2. Configure. The server reads server/.env
+cp .env.example server/.env
+#    then fill in COINGECKO_API_KEY and SESSION_SECRET (any long random string).
+#    ANTHROPIC_API_KEY and RESEND_API_KEY are optional (see below).
+
+# 3. API on http://localhost:8787
+cd server && npm install && npm run dev
+
+# 4. Web on http://localhost:5173 (proxies /api to the server)
+cd web && npm install && npm run dev
+```
+
+For a single process, run `npm run build` in `web/` and then `npm start` in `server/`. The server serves `web/dist` itself.
+
+Without `ANTHROPIC_API_KEY` the weekly summary uses the deterministic template. Without `RESEND_API_KEY` emails are stored in the `outbox` table as dry runs instead of being sent. With Resend's shared sender, mail only reaches the account owner until you verify a domain and set `EMAIL_FROM`.
+
+All variables are documented in [`.env.example`](.env.example). **Never commit a real key.** `.env` files are git-ignored.
+
+### Tests
+
+```bash
+cd server
+npm test           # unit tests: engine math, rules, number checks, auth, narration guard
+npm run typecheck
+BASE=http://localhost:8787 ADMIN_TOKEN=... npm run e2e   # against a running server (DISABLE_SCHEDULER=1)
+cd ../web && npm run typecheck
+```
+
+## How it is built
+
+```
+server/   Express 5 + TypeScript (tsx), Postgres
+  src/engine     pure math: week reconstruction, hold-vs-trade split, rules, insights
+  src/data       CoinGecko client, wallet/price/token data, Jupiter, DNS-resilient fetch
+  src/review.ts  assembles the full review for one wallet
+  src/options.ts live exit scenarios and unsigned swap preview + simulation
+  src/narration.ts  Haiku rewrite with number and wording guards, template fallback
+  src/auth.ts, store.ts, persist.ts, jobs.ts, email.ts   sign-in, storage, daily/weekly jobs, mail
+web/      React 19 + Vite + TypeScript, hash-routed, no UI framework
+```
+
+The week maths, in one line each: performance = end value − start value − net flows; hold value = start balances at end prices; market effect = hold − start; trading effect = performance − market effect; swap cost = Σ(value in − value out). The identity gap is asserted to be about zero for every week.
+
+## Privacy
+
+Reading a wallet needs only its public address. Phron stores data only for wallets that sign in: saved rules, daily rule checks, an optional email, and the reports it sent. **Delete everything Phron stores about me** on the Email screen removes it all in one step.
+
+## Known limits
+
+- Past-day exposure and exit-ready checks are unknown until Phron has saved daily snapshots, except token age. Those days stay grey.
+- "Worth now" uses CoinGecko's live price, while past weeks use each token's last daily close. For a token that stopped trading the two differ, and the weekly review says so.
+- Tokens with no price are excluded from totals and listed.
+- Exit cost is measured against CoinGecko's price using a Jupiter quote at the moment you look. It is an estimate and excludes network fees.
+- The swap flow builds and simulates a real transaction. Signing and sending is left to your wallet.
+
+## Not financial advice
+
+Phron reports on your own wallet against your own rules. It does not recommend trades, rate tokens as safe, or predict prices.
+
+Data: [Powered by CoinGecko API](https://www.coingecko.com/en/api/?utm_source=phron&utm_medium=referral). Swap quotes from [Jupiter](https://jup.ag).

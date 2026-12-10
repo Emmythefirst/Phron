@@ -149,7 +149,7 @@ export function ErrorView({ message, onRetry }: { message: string; onRetry?: () 
 /** Gate for any screen that needs the review: shows loading and error states, passes data on. */
 export function Gate({ children }: { children: (r: Review) => ReactNode }) {
   const { load, reload, address } = useStore();
-  if (!address) { go("/"); return null; }
+  if (!address) { go("/connect"); return null; }
   if (load.status === "error") return <ErrorView message={load.message} onRetry={reload} />;
   if (load.status !== "ready") return <Loading />;
   return <>{children(load.data)}</>;
@@ -178,7 +178,7 @@ export function lastSevenTs(r: Review): number[] { return r.dayTs.slice(-7); }
 const BROKEN = "#FFD3CE";
 const UNKNOWN = "#E4E4E7";
 
-export function Rings({ days, labelTs }: { days: RingDays; labelTs: number[] }) {
+export function Rings({ days, labelTs, size = 148 }: { days: RingDays; labelTs: number[]; size?: number }) {
   const order: { ring: Ring; r: number }[] = [
     { ring: "allocation", r: 62 }, { ring: "exposure", r: 48 }, { ring: "exitReady", r: 34 },
   ];
@@ -189,7 +189,7 @@ export function Rings({ days, labelTs }: { days: RingDays; labelTs: number[] }) 
     return `${RING_NAME[ring]} kept ${kept} of ${known || d.length} days${known < d.length ? `, ${d.length - known} without data` : ""}`;
   }).join(". ");
   return (
-    <svg width="148" height="148" viewBox="0 0 148 148" role="img" aria-label={`Three rings, one segment per day, ${labelTs.length ? weekday(labelTs[0]) + " to " + weekday(labelTs[labelTs.length - 1]) : "last 7 days"}. ${label}.`} style={{ flex: "none" }}>
+    <svg width={size} height={size} viewBox="0 0 148 148" role="img" aria-label={`Three rings, one segment per day, ${labelTs.length ? weekday(labelTs[0]) + " to " + weekday(labelTs[labelTs.length - 1]) : "last 7 days"}. ${label}.`} style={{ flex: "none" }}>
       {order.map(({ ring, r }, ri) =>
         days[ring].map((s, i) => (
           <circle

@@ -76,8 +76,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   // Land on Today when an address arrives from the URL (e.g. the link in an email).
   useEffect(() => {
-    if (address && !window.location.hash) go("/today");
-    if (new URLSearchParams(window.location.search).get("wallet")) window.history.replaceState(null, "", window.location.pathname + window.location.hash);
+    if (new URLSearchParams(window.location.search).get("wallet")) {
+      go("/today");
+      window.history.replaceState(null, "", window.location.pathname + window.location.hash);
+    }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
@@ -104,7 +106,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     signOutSession();
     setAddress(null);
     setPreset(null);
-    go("/");
+    go("/connect");
   }, [signOutSession]);
 
   const connect = useCallback(async () => {

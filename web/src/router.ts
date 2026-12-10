@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
 export type Route =
+  | { name: "landing" }
   | { name: "connect" }
   | { name: "today" }
   | { name: "holdings" }
@@ -24,7 +25,8 @@ export function parse(hash: string): Route {
     case "rules": return { name: "rules" };
     case "email": return { name: "email" };
     case "digest": return { name: "digest" };
-    default: return { name: "connect" };
+    case "connect": return { name: "connect" };
+    default: return { name: "landing" };
   }
 }
 

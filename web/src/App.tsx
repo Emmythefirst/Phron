@@ -9,11 +9,13 @@ import Timeline from "./screens/Timeline";
 import RulesScreen from "./screens/Rules";
 import EmailScreen from "./screens/Email";
 import Digest from "./screens/Digest";
+import Landing from "./screens/Landing";
 import { useStore } from "./store";
 
 export default function App() {
   const route = useRoute();
   const { address, toast } = useStore();
+  if (route.name === "landing") return <><Landing />{toast && <div className="toast" role="status">{toast}</div>}</>;
   const screen = !address || route.name === "connect" ? "connect" : route.name;
   return (
     <div className="app">

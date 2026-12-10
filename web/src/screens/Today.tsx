@@ -51,7 +51,7 @@ function View({ r }: { r: Review }) {
                     <span style={{ flex: "none", width: 8, height: 8, marginTop: 6, borderRadius: "50%", background: RING_COLOR[k] }} />
                     <div>
                       <div className="rt">{RING_NAME[k]}</div>
-                      <div className="rs num">{kn === 0 ? "No data yet" : `${kk} of ${kn} days`}</div>
+                      <div className="rs num">{kn === 0 ? "No data yet" : `${kk} of ${kn} ${kn === 1 ? "day" : "days"}`}</div>
                     </div>
                   </div>
                 );
