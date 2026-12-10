@@ -1,0 +1,142 @@
+import { useEffect, useState } from "react";
+import { api } from "../api";
+import { Badge, Cells, Credit, Disclaimer, Gate, Skeleton, Top, ringDays } from "../components/ui";
+import { focusToken } from "../copy";
+import { MINUS, RING_NAME, dateLabel, usd } from "../format";
+import { useStore } from "../store";
+import type { Narration, Review, Ring } from "../types";
+
+export default function Digest() {
+  return <Gate>{(r) => <View r={r} />}</Gate>;
+}
+
+const signed = (n: number) => (Math.abs(n) < 0.005 ? "$0.00" : n < 0 ? `${MINUS}${usd(Math.abs(n))}` : `+${usd(n)}`);
+const tone = (n: number) => (n > 0.005 ? "#0E7A2F" : "#111");
+
+function View({ r }: { r: Review }) {
+  const { address, isSample } = useStore();
+  const [idx, setIdx] = useState(r.weeks.length - 1);
+  const [nar, setNar] = useState<Narration | "loading" | null>("loading");
+  const w = r.weeks[idx];
+  const x = w.result;
+  const days = ringDays(r);
+  const focus = focusToken(r);
+  const added = x.inflowsUsd - x.outflowsUsd;
+  const delta = x.endValueUsd - x.startValueUsd;
+  const quiet = Math.abs(x.performanceUsd) < 0.005 && w.swaps === 0 && Math.abs(added) < 0.005;
+  const latest = idx === r.weeks.length - 1;
+
+  useEffect(() => {
+    if (!address) return;
+    let live = true;
+    api.narration(address).then((n) => live && setNar(n)).catch(() => live && setNar(null));
+    return () => { live = false; };
+  }, [address]);
+
+  return (
+    <>
+      <Top back={{ to: "/today", label: "Today" }} />
+      <main className="pad" style={{ paddingTop: 4 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+          <h1 className="sr">Weekly review</h1>
+          <Badge tone="mute">{isSample ? "Sample wallet" : "Weekly review"}</Badge>
+          <label className="cap" htmlFor="wk" style={{ marginLeft: "auto" }}>Week of</label>
+          <select id="wk" value={idx} onChange={(e) => setIdx(Number(e.target.value))} style={{ height: 36, border: 0, borderRadius: 8, background: "var(--surface2)", padding: "0 8px", font: "inherit", fontSize: 13, color: "var(--ink)" }}>
+            {r.weeks.map((wk, i) => (
+              <option key={wk.startTs} value={i}>{dateLabel(wk.startTs)} to {dateLabel(wk.endTs - 1)}{wk.swaps ? ` (${wk.swaps} ${wk.swaps === 1 ? "trade" : "trades"})` : ""}</option>
+            ))}
+          </select>
+        </div>
+
+        <div className="in" style={{ ["--i" as string]: 0, marginTop: 12 }}>
+          <div className="lbl sub" style={{ fontWeight: 400 }}>{latest ? "Worth now" : "Worth at the end of that week"}</div>
+          <div className="big">{usd(latest ? r.now.totalUsd : x.endValueUsd)}</div>
+          {latest && Math.abs(r.now.totalUsd - x.endValueUsd) > Math.max(1, r.now.totalUsd * 0.02) && (
+            <p className="cap" style={{ margin: "4px 0 0" }}>Worth now uses today's price. The week below uses each token's last daily close, so a token that stopped trading can differ ({usd(x.endValueUsd)} at the end of the week).</p>
+          )}
+          <p style={{ margin: "6px 0 0", fontSize: 15, lineHeight: "22px", color: "var(--ink2)" }}>
+            {quiet ? "A quiet week. Nothing moved beyond price changes." : (
+              <>{delta >= 0 ? "Up" : "Down"} {usd(Math.abs(delta))} over the week.{Math.abs(added) >= 0.005 ? <> You {added > 0 ? "added" : "withdrew"} {usd(Math.abs(added))}, and your holdings {x.performanceUsd >= 0 ? "gained" : "lost"} {usd(Math.abs(x.performanceUsd))}.</> : <> Your holdings {x.performanceUsd >= 0 ? "gained" : "lost"} {usd(Math.abs(x.performanceUsd))}.</>}</>
+            )}
+          </p>
+        </div>
+
+        <section className="card in" style={{ ["--i" as string]: 1, marginTop: 16, padding: 16 }} aria-live="polite">
+          <div className="cap" style={{ marginBottom: 8 }}>In plain words</div>
+          {nar === "loading" ? (<><Skeleton h={14} /><Skeleton h={14} w="92%" mt={8} /><Skeleton h={14} w="70%" mt={8} /></>) :
+            nar ? (<><p style={{ margin: 0, fontSize: 14, lineHeight: "21px", color: "var(--ink2)" }}>{nar.text}</p>
+              <div style={{ marginTop: 10 }}><Badge tone="mute">{nar.source === "claude" ? "Written by Claude from verified numbers" : "Plain summary"}</Badge></div></>) :
+              <p className="cap" style={{ margin: 0 }}>The written summary is not available right now. The numbers below are.</p>}
+        </section>
+
+        <div className="panel in" style={{ ["--i" as string]: 2, marginTop: 16, display: "grid", gridTemplateColumns: "repeat(4,minmax(0,1fr))" }}>
+          {[
+            { k: "Start", v: usd(x.startValueUsd), c: undefined },
+            { k: "Added", v: signed(added), c: added > 0.005 ? "#0E7A2F" : undefined },
+            { k: "Holdings", v: signed(x.performanceUsd), c: undefined },
+            { k: "End", v: usd(x.endValueUsd), c: undefined },
+          ].map((c, i) => (
+            <div key={c.k} style={{ padding: 12, borderLeft: i ? "1px solid var(--line)" : undefined, background: i === 3 ? "var(--surface)" : undefined }}>
+              <div className="rs">{c.k}</div><div className="num rt" style={{ fontSize: 15, color: c.c }}>{c.v}</div>
+            </div>
+          ))}
+        </div>
+
+        <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 32 }}><h2 className="sec">Versus holding</h2><Badge tone="mute">Hindsight</Badge></div>
+        <p className="cap" style={{ margin: "2px 0 8px" }}>What would have happened if you had made no trades. This looks back, so it is not a forecast or a verdict.</p>
+        <div className="panel">
+          {[
+            { k: "If you had changed nothing", v: x.marketEffectUsd, b: false },
+            { k: "Your trades, before costs", v: x.tradingEffectBeforeCostsUsd, b: false },
+            { k: "Swap costs", v: -x.executionCostUsd, b: false },
+            { k: "Net result", v: x.performanceUsd, b: true },
+          ].map((row) => (
+            <div key={row.k} className="row" style={{ minHeight: 44 }}>
+              <span className="grow1 rt" style={{ fontWeight: row.b ? 500 : 400, color: "var(--ink2)" }}>{row.k}</span>
+              <span className="num rt" style={{ color: tone(row.v) }}>{signed(row.v)}</span>
+            </div>
+          ))}
+        </div>
+        {w.swaps === 0 && <p className="cap" style={{ margin: "8px 0 0" }}>No trades were found in this week, so the comparison is just the market.</p>}
+
+        <h2 className="sec" style={{ marginTop: 32 }}>Locked in and on paper</h2>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(2,minmax(0,1fr))", gap: 8, marginTop: 8 }}>
+          <div className="card" style={{ padding: "14px 16px" }}><div className="rs">Locked in</div><div className="num" style={{ fontSize: 24, lineHeight: "28px", fontWeight: 500, color: tone(w.pnl.lockedInUsd), letterSpacing: "-.03em" }}>{signed(w.pnl.lockedInUsd)}</div><div className="rs" style={{ marginTop: 2 }}>From what you sold</div></div>
+          <div className="card" style={{ padding: "14px 16px" }}><div className="rs">On paper</div><div className="num" style={{ fontSize: 24, lineHeight: "28px", fontWeight: 500, color: "var(--ink)", letterSpacing: "-.03em" }}>{signed(w.pnl.onPaperUsd)}</div><div className="rs" style={{ marginTop: 2 }}>Tokens you still hold</div></div>
+        </div>
+
+        <h2 className="sec" style={{ marginTop: 32 }}>Your rules, last 7 days</h2>
+        <div className="panel" style={{ marginTop: 8 }}>
+          {(["allocation", "exposure", "exitReady"] as Ring[]).map((k) => {
+            const d = days[k];
+            const kept = d.filter((s) => s === "ok").length;
+            const known = d.filter((s) => s !== "unknown").length;
+            return (
+              <div key={k} className="row" style={{ minHeight: 48 }}>
+                <span className="grow1 rt" style={{ fontWeight: 400, color: "var(--ink2)" }}>{RING_NAME[k]}</span>
+                <Cells days={d} label={`${RING_NAME[k]}: ${kept} of ${known || 7} days kept`} />
+                <span className="num rt" style={{ width: 36, textAlign: "right" }}>{known ? `${kept}/${known}` : "n/a"}</span>
+              </div>
+            );
+          })}
+        </div>
+
+        {x.unpriced.length > 0 && (
+          <div className="note" style={{ marginTop: 16 }}>Left out of this week because no price was found: {x.unpriced.map((u) => `${u.symbol ?? "unknown"} (${u.reason})`).join(", ")}.</div>
+        )}
+
+        {focus && <a className="btn btn-primary" style={{ marginTop: 24 }} href={`#/options/${focus.token}`}>See options for {focus.symbol ?? "this token"}</a>}
+
+        <details style={{ marginTop: 16 }}>
+          <summary className="rt" style={{ cursor: "pointer", minHeight: 44, display: "flex", alignItems: "center", fontWeight: 500 }}>How these numbers are made</summary>
+          <ul className="cap" style={{ margin: "4px 0 0", paddingLeft: 18, display: "flex", flexDirection: "column", gap: 6 }}>
+            {r.dataNotes.map((n) => <li key={n}>{n}</li>)}
+            <li>Phron calculates every figure itself. Claude only rewrites the verified numbers into sentences and is checked against them.</li>
+          </ul>
+        </details>
+        <Credit show={["data", "quotes"]} note="Prices, balances and trade history." />
+        <Disclaimer />
+      </main>
+    </>
+  );
+}

@@ -1,0 +1,158 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { api, ApiError } from "./api";
+import type { Review } from "./types";
+import { activeAddress, connectWallet, signText } from "./wallet";
+import { go } from "./router";
+import { SOLANA_ADDRESS } from "./format";
+
+type Load = { status: "idle" } | { status: "loading" } | { status: "ready"; data: Review } | { status: "error"; message: string };
+interface Session { token: string; address: string }
+
+interface Ctx {
+  address: string | null;
+  isSample: boolean;
+  sample: string | null;
+  load: Load;
+  review: Review | null;
+  preset: string | null;
+  session: Session | null;
+  isOwner: boolean;
+  busy: boolean;
+  toast: string | null;
+  say(msg: string): void;
+  open(address: string): void;
+  connect(): Promise<void>;
+  leave(): void;
+  reload(): void;
+  previewPreset(p: string | null): void;
+  ensureSession(): Promise<Session>;
+  signOutSession(): void;
+}
+
+const StoreCtx = createContext<Ctx | null>(null);
+export const useStore = () => {
+  const c = useContext(StoreCtx);
+  if (!c) throw new Error("StoreProvider missing");
+  return c;
+};
+
+const LS = {
+  get(k: string): string | null { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k: string, v: string) { try { localStorage.setItem(k, v); } catch { /* private mode */ } },
+  del(k: string) { try { localStorage.removeItem(k); } catch { /* private mode */ } },
+};
+
+function initialAddress(): string | null {
+  const q = new URLSearchParams(window.location.search).get("wallet");
+  if (q && SOLANA_ADDRESS.test(q)) return q;
+  const saved = LS.get("phron.address");
+  return saved && SOLANA_ADDRESS.test(saved) ? saved : null;
+}
+function initialSession(): Session | null {
+  try {
+    const s = JSON.parse(LS.get("phron.session") ?? "null");
+    return s?.token && s?.address ? s : null;
+  } catch { return null; }
+}
+
+export function StoreProvider({ children }: { children: ReactNode }) {
+  const [address, setAddress] = useState<string | null>(initialAddress);
+  const [sample, setSample] = useState<string | null>(null);
+  const [load, setLoad] = useState<Load>({ status: "idle" });
+  const [preset, setPreset] = useState<string | null>(null);
+  const [session, setSession] = useState<Session | null>(initialSession);
+  const [busy, setBusy] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
+  const [tick, setTick] = useState(0);
+  const toastTimer = useRef<number | undefined>(undefined);
+
+  const say = useCallback((m: string) => {
+    setToast(m);
+    window.clearTimeout(toastTimer.current);
+    toastTimer.current = window.setTimeout(() => setToast(null), 3500);
+  }, []);
+
+  useEffect(() => { api.sample().then((s) => setSample(s.address)).catch(() => {}); }, []);
+
+  // Land on Today when an address arrives from the URL (e.g. the link in an email).
+  useEffect(() => {
+    if (address && !window.location.hash) go("/today");
+    if (new URLSearchParams(window.location.search).get("wallet")) window.history.replaceState(null, "", window.location.pathname + window.location.hash);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (!address) { setLoad({ status: "idle" }); return; }
+    let live = true;
+    setLoad((l) => (l.status === "ready" && l.data.address === address ? l : { status: "loading" }));
+    api.review(address, preset ?? undefined)
+      .then((data) => live && setLoad({ status: "ready", data }))
+      .catch((e: ApiError) => live && setLoad({ status: "error", message: e.message }));
+    return () => { live = false; };
+  }, [address, preset, tick]);
+
+  const open = useCallback((a: string) => {
+    LS.set("phron.address", a);
+    setPreset(null);
+    setAddress(a);
+    go("/today");
+  }, []);
+
+  const signOutSession = useCallback(() => { LS.del("phron.session"); setSession(null); }, []);
+
+  const leave = useCallback(() => {
+    LS.del("phron.address");
+    signOutSession();
+    setAddress(null);
+    setPreset(null);
+    go("/");
+  }, [signOutSession]);
+
+  const connect = useCallback(async () => {
+    setBusy(true);
+    try {
+      const w = await connectWallet();
+      open(w.address);
+    } finally { setBusy(false); }
+  }, [open]);
+
+  const ensureSession = useCallback(async (): Promise<Session> => {
+    if (!address) throw new Error("Open a wallet first.");
+    if (session && session.address === address) return session;
+    if (activeAddress() !== address) {
+      const w = await connectWallet();
+      if (w.address !== address) throw new Error("Your wallet app is connected to a different address than the one you are viewing. Switch accounts in your wallet, or open that address.");
+    }
+    const n = await api.nonce(address);
+    const signature = await signText(n.message);
+    const v = await api.verify(address, n.nonce, signature);
+    const s = { token: v.token, address: v.address };
+    LS.set("phron.session", JSON.stringify(s));
+    setSession(s);
+    // Signing in is what opts a wallet in to being tracked: save today's check once.
+    api.track(address, s.token).catch(() => {});
+    return s;
+  }, [address, session]);
+
+  const value = useMemo<Ctx>(() => ({
+    address,
+    isSample: !!address && address === sample,
+    sample,
+    load,
+    review: load.status === "ready" ? load.data : null,
+    preset,
+    session,
+    isOwner: !!session && !!address && session.address === address,
+    busy,
+    toast,
+    say,
+    open,
+    connect,
+    leave,
+    reload: () => setTick((t) => t + 1),
+    previewPreset: setPreset,
+    ensureSession,
+    signOutSession,
+  }), [address, sample, load, preset, session, busy, toast, say, open, connect, leave, ensureSession, signOutSession]);
+
+  return <StoreCtx.Provider value={value}>{children}</StoreCtx.Provider>;
+}

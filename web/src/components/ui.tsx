@@ -1,0 +1,229 @@
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { go, type Route } from "../router";
+import { useStore } from "../store";
+import { RING_COLOR, RING_NAME, RULE_RING, initial, short, tint, weekday } from "../format";
+import type { Attribution, DayStatus, Review, Ring } from "../types";
+
+/* ---------- icons (same 20px stroke set as the design) ---------- */
+const I = ({ children, size = 20 }: { children: ReactNode; size?: number }) => (
+  <svg width={size} height={size} viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{children}</svg>
+);
+export const Icon = {
+  chevron: (s = 16) => <I size={s}><path d="m8 4.5 5.5 5.5L8 15.5" /></I>,
+  back: () => <I><path d="M12 4.5 6.5 10l5.5 5.5" /></I>,
+  today: () => <I><circle cx="10" cy="10" r="7" /><circle cx="10" cy="10" r="3" /></I>,
+  holdings: () => <I><path d="M3 6.5A2 2 0 0 1 5 4.5h9.5a1 1 0 0 1 1 1V7" /><path d="M3 6.5V14a2 2 0 0 0 2 2h10a1 1 0 0 0 1-1V8.5a1 1 0 0 0-1-1H5a2 2 0 0 1-2-1Z" /><circle cx="13" cy="11.7" r=".6" fill="currentColor" /></I>,
+  timeline: () => <I><path d="M6 4v12" /><circle cx="6" cy="6" r="1.6" /><circle cx="6" cy="14" r="1.6" /><path d="M10 6h6M10 14h6" /></I>,
+  rules: () => <I><path d="M4 6h7M15 6h1M4 14h1M9 14h7" /><circle cx="13" cy="6" r="2" /><circle cx="7" cy="14" r="2" /></I>,
+  eye: () => <I><path d="M2 10s3-5.5 8-5.5S18 10 18 10s-3 5.5-8 5.5S2 10 2 10Z" /><circle cx="10" cy="10" r="2.2" /></I>,
+  lock: () => <I><rect x="4.5" y="9" width="11" height="7.5" rx="2" /><path d="M7 9V7a3 3 0 0 1 6 0v2" /></I>,
+  shield: () => <I><path d="M10 3.5 4.5 5.5v4.2c0 3.2 2.3 5.6 5.5 6.8 3.2-1.2 5.5-3.6 5.5-6.8V5.5Z" /><path d="m7.6 10 1.8 1.8 3-3.4" /></I>,
+  mail: () => <I><rect x="3" y="5" width="14" height="10.5" rx="2" /><path d="m3.8 6.2 6.2 4.6 6.2-4.6" /></I>,
+  bell: () => <I><path d="M5.5 14.5V9a4.5 4.5 0 0 1 9 0v5.5l1 1h-11Z" /><path d="M8.5 17a1.6 1.6 0 0 0 3 0" /></I>,
+};
+
+export const Logo = ({ size = 22 }: { size?: number }) => (
+  <svg width={size} height={size} viewBox="0 0 22 22" aria-hidden="true"><rect width="22" height="22" rx="6" fill="#111111" /><path d="M8 16V6.5h3.2a2.9 2.9 0 0 1 0 5.8H8" fill="none" stroke="#fff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+);
+
+/* ---------- chrome ---------- */
+export function Top({ back }: { back?: { to: string; label: string } }) {
+  const { address, isSample, leave } = useStore();
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const off = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("mousedown", off);
+    document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("mousedown", off); document.removeEventListener("keydown", esc); };
+  }, [open]);
+  return (
+    <div className="top" style={back ? { paddingTop: 8 } : undefined} ref={ref}>
+      {back ? (
+        <a className="back" href={`#${back.to}`}>{Icon.back()}{back.label}</a>
+      ) : (
+        <div className="brand"><Logo />Phron</div>
+      )}
+      {address && (
+        <button className="addr" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+          <span className="dot" />
+          <span className="mono">{isSample ? "Sample " : ""}{short(address)}</span>
+        </button>
+      )}
+      {open && (
+        <div className="menu" role="menu">
+          <a role="menuitem" href="#/email" onClick={() => setOpen(false)}>Email and alerts</a>
+          <a role="menuitem" href="#/digest" onClick={() => setOpen(false)}>Weekly review</a>
+          <button role="menuitem" onClick={() => { setOpen(false); leave(); }}>Use a different wallet</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+const TABS: { to: string; label: string; icon: () => ReactNode; names: Route["name"][] }[] = [
+  { to: "/today", label: "Today", icon: Icon.today, names: ["today", "digest", "options"] },
+  { to: "/holdings", label: "Holdings", icon: Icon.holdings, names: ["holdings", "token"] },
+  { to: "/timeline", label: "Timeline", icon: Icon.timeline, names: ["timeline"] },
+  { to: "/rules", label: "Rules", icon: Icon.rules, names: ["rules", "email"] },
+];
+export function TabBar({ route }: { route: Route }) {
+  return (
+    <nav className="tabbar" aria-label="Main">
+      {TABS.map((t) => {
+        const on = t.names.includes(route.name);
+        return <a key={t.to} className={on ? "tab on" : "tab"} href={`#${t.to}`} aria-current={on ? "page" : undefined}>{t.icon()}{t.label}</a>;
+      })}
+    </nav>
+  );
+}
+
+/* ---------- attribution (CoinGecko guide: visible, next to the data, never for other providers' data) ---------- */
+const FALLBACK: Attribution = {
+  data: { prefix: "Powered by", label: "CoinGecko API", url: "https://www.coingecko.com/en/api/?utm_source=phron&utm_medium=referral", plainText: "Powered by CoinGecko API" },
+  quotes: { prefix: "Swap quotes from", label: "Jupiter", url: "https://jup.ag", plainText: "Swap quotes from Jupiter" },
+  disclaimer: "Phron reports on your own wallet and your own rules. It is not financial advice.",
+};
+export function Credit({ show = ["data"], note, center }: { show?: ("data" | "quotes")[]; note?: ReactNode; center?: boolean }) {
+  const { review } = useStore();
+  const a = review?.attribution ?? FALLBACK;
+  const parts = show.map((k) => (
+    <span key={k}>{a[k].prefix} <a href={a[k].url} target="_blank" rel="noopener noreferrer">{a[k].label}</a></span>
+  ));
+  return (
+    <p className={center ? "credit center" : "credit"}>
+      {note ? <>{note} </> : null}
+      {parts.map((p, i) => <span key={i}>{i > 0 ? ". " : ""}{p}</span>)}.
+    </p>
+  );
+}
+export function Disclaimer() {
+  const { review } = useStore();
+  return <p className="credit">{(review?.attribution ?? FALLBACK).disclaimer}</p>;
+}
+
+/* ---------- small pieces ---------- */
+export function Badge({ tone, children }: { tone: "ok" | "warn" | "bad" | "info" | "mute"; children: ReactNode }) {
+  return <span className={`badge b-${tone}`}>{children}</span>;
+}
+
+export function Token({ symbol, kind, size = 36 }: { symbol: string | null; kind?: string; size?: number }) {
+  const t = tint(symbol, kind);
+  return <span className="tok" style={{ background: t.bg, color: t.fg, width: size, height: size, ...(size > 36 ? { borderRadius: 12, fontSize: 17 } : null) }}>{initial(symbol)}</span>;
+}
+
+export function Chevron() { return <span className="sub" style={{ display: "flex" }}>{Icon.chevron()}</span>; }
+
+export function Skeleton({ h = 20, w = "100%", mt = 0 }: { h?: number; w?: number | string; mt?: number }) {
+  return <div className="skel" style={{ height: h, width: w, marginTop: mt }} aria-hidden="true" />;
+}
+
+export function Loading({ label = "Reading your wallet" }: { label?: string }) {
+  return (
+    <main className="pad" role="status" aria-live="polite" style={{ paddingTop: 20 }}>
+      <span className="sr">{label}</span>
+      <Skeleton h={64} w="90%" />
+      <Skeleton h={190} mt={16} />
+      <Skeleton h={20} w="40%" mt={24} />
+      <Skeleton h={168} mt={10} />
+      <p className="cap" style={{ marginTop: 16 }}>{label}. A new wallet takes up to half a minute the first time.</p>
+    </main>
+  );
+}
+
+export function ErrorView({ message, onRetry }: { message: string; onRetry?: () => void }) {
+  const { leave } = useStore();
+  return (
+    <main className="pad" style={{ paddingTop: 20 }} role="alert">
+      <h1 className="h1" style={{ fontSize: 24, lineHeight: 28 + "px" }}>That did not work. <span className="dim">{message}</span></h1>
+      <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 20 }}>
+        {onRetry && <button className="btn btn-primary" onClick={onRetry}>Try again</button>}
+        <button className="btn btn-secondary" onClick={leave}>Use a different wallet</button>
+      </div>
+    </main>
+  );
+}
+
+/** Gate for any screen that needs the review: shows loading and error states, passes data on. */
+export function Gate({ children }: { children: (r: Review) => ReactNode }) {
+  const { load, reload, address } = useStore();
+  if (!address) { go("/"); return null; }
+  if (load.status === "error") return <ErrorView message={load.message} onRetry={reload} />;
+  if (load.status !== "ready") return <Loading />;
+  return <>{children(load.data)}</>;
+}
+
+/* ---------- rings and day cells ---------- */
+export type RingDays = Record<Ring, DayStatus[]>;
+
+/** Last seven days per ring: breach if any rule of that ring broke, ok if any was checked, otherwise unknown. */
+export function ringDays(r: Review): RingDays {
+  const out: RingDays = { allocation: [], exposure: [], exitReady: [] };
+  const n = r.dayTs.length;
+  const idx = Array.from({ length: Math.min(7, n) }, (_, k) => n - Math.min(7, n) + k);
+  (Object.keys(out) as Ring[]).forEach((ring) => {
+    out[ring] = idx.map((i) => {
+      const s = r.ruleHistories.filter((h) => RULE_RING[h.rule] === ring).map((h) => h.days[i]);
+      if (s.includes("breach")) return "breach";
+      if (s.includes("ok")) return "ok";
+      return "unknown";
+    });
+  });
+  return out;
+}
+export function lastSevenTs(r: Review): number[] { return r.dayTs.slice(-7); }
+
+const BROKEN = "#FFD3CE";
+const UNKNOWN = "#E4E4E7";
+
+export function Rings({ days, labelTs }: { days: RingDays; labelTs: number[] }) {
+  const order: { ring: Ring; r: number }[] = [
+    { ring: "allocation", r: 62 }, { ring: "exposure", r: 48 }, { ring: "exitReady", r: 34 },
+  ];
+  const label = order.map(({ ring }) => {
+    const d = days[ring];
+    const kept = d.filter((x) => x === "ok").length;
+    const known = d.filter((x) => x !== "unknown").length;
+    return `${RING_NAME[ring]} kept ${kept} of ${known || d.length} days${known < d.length ? `, ${d.length - known} without data` : ""}`;
+  }).join(". ");
+  return (
+    <svg width="148" height="148" viewBox="0 0 148 148" role="img" aria-label={`Three rings, one segment per day, ${labelTs.length ? weekday(labelTs[0]) + " to " + weekday(labelTs[labelTs.length - 1]) : "last 7 days"}. ${label}.`} style={{ flex: "none" }}>
+      {order.map(({ ring, r }, ri) =>
+        days[ring].map((s, i) => (
+          <circle
+            key={ring + i}
+            className={s === "ok" ? "segc" : undefined}
+            style={s === "ok" ? { animationDelay: `${150 + ri * 110 + i * 45}ms` } : undefined}
+            cx="74" cy="74" r={r} fill="none" pathLength="70"
+            strokeDashoffset={-10 * i} transform="rotate(-90 74 74)"
+            stroke={s === "ok" ? RING_COLOR[ring] : s === "breach" ? BROKEN : UNKNOWN}
+            strokeWidth={s === "unknown" ? 3 : 9}
+            strokeDasharray="8.6 61.4"
+          />
+        ))
+      )}
+    </svg>
+  );
+}
+
+export function Cells({ days, size = 16, label }: { days: DayStatus[]; size?: number; label: string }) {
+  return (
+    <div style={{ display: "flex", gap: 4 }} role="img" aria-label={label}>
+      {days.map((s, i) => (
+        <span key={i} className={`cell ${s === "ok" ? "c-k" : s === "breach" ? "c-b" : "c-u"}`} style={{ width: size, height: size }} />
+      ))}
+    </div>
+  );
+}
+
+export function Legend() {
+  return (
+    <div style={{ display: "flex", alignItems: "center", gap: 16, marginTop: 14, paddingTop: 12, borderTop: "1px solid var(--line)" }}>
+      <span className="cap" style={{ display: "flex", alignItems: "center", gap: 6 }}><span className="mark" style={{ background: "#111" }} />Kept</span>
+      <span className="cap" style={{ display: "flex", alignItems: "center", gap: 6 }}><span className="mark" style={{ background: BROKEN }} />Broken</span>
+      <span className="cap" style={{ display: "flex", alignItems: "center", gap: 6 }}><span style={{ width: 10, height: 3, borderRadius: 2, background: "#C4C4C8" }} />No data yet</span>
+    </div>
+  );
+}

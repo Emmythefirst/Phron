@@ -1,0 +1,66 @@
+import type { Ring, RuleKey } from "./types";
+
+export const MINUS = "−";
+
+/** $1,284 for big numbers, $12.40 for small ones. */
+export function usd(n: number | null | undefined, opts: { sign?: boolean; cents?: boolean } = {}): string {
+  if (n == null || !Number.isFinite(n)) return "n/a";
+  const abs = Math.abs(n);
+  const digits = opts.cents || abs < 100 ? 2 : 0;
+  const body = abs.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  if (n < 0 && Number(body.replace(/,/g, "")) !== 0) return `${MINUS}$${body}`;
+  return `${opts.sign && Number(body.replace(/,/g, "")) !== 0 ? "+" : ""}$${body}`;
+}
+
+export function pct(n: number | null | undefined, digits = 1): string {
+  if (n == null || !Number.isFinite(n)) return "n/a";
+  if (n !== 0 && Math.abs(n) < 0.1) return "<0.1%";
+  return `${n.toFixed(digits).replace(/\.0$/, "")}%`;
+}
+
+export function short(addr: string): string {
+  return addr.length > 10 ? `${addr.slice(0, 4)}…${addr.slice(-4)}` : addr;
+}
+
+export const DAY = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+export function weekday(ts: number): string {
+  return DAY[new Date(ts * 1000).getUTCDay()];
+}
+export function dateLabel(ts: number): string {
+  return new Date(ts * 1000).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+}
+export function ago(iso: string): string {
+  const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
+  if (s < 90) return "just now";
+  if (s < 3600) return `${Math.round(s / 60)} min ago`;
+  if (s < 86400) return `${Math.round(s / 3600)} h ago`;
+  return `${Math.round(s / 86400)} d ago`;
+}
+
+export const RING_NAME: Record<Ring, string> = { allocation: "Allocation", exposure: "Exposure", exitReady: "Exit-ready" };
+export const RING_COLOR: Record<Ring, string> = { allocation: "#0070E0", exposure: "#111111", exitReady: "#86B9F2" };
+export const RULE_RING: Record<RuleKey, Ring> = {
+  maxSingleTokenPct: "allocation",
+  minUsdcPct: "allocation",
+  minTokenAgeDays: "exposure",
+  maxTop10Pct: "exposure",
+  maxExitCostPct: "exitReady",
+};
+
+const TOKEN_TINTS: [string, string][] = [
+  ["#FFF1D6", "#8A4B00"], ["#E6F0FF", "#0058B0"], ["#F4F4F5", "#333333"], ["#CAFACE", "#0E7A2F"], ["#FFE8E6", "#B42318"],
+];
+export function tint(symbol: string | null, kind?: string): { bg: string; fg: string } {
+  if (kind === "sol") return { bg: "#111111", fg: "#FFFFFF" };
+  if (kind === "stable") return { bg: "#CAFACE", fg: "#0E7A2F" };
+  let h = 0;
+  for (const c of symbol ?? "?") h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  const [bg, fg] = TOKEN_TINTS[h % TOKEN_TINTS.length];
+  return { bg, fg };
+}
+export function initial(symbol: string | null): string {
+  const s = (symbol ?? "?").replace(/^[^A-Za-z0-9]+/, "");
+  return (s[0] ?? "?").toUpperCase();
+}
+
+export const SOLANA_ADDRESS = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
