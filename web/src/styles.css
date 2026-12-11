@@ -320,3 +320,31 @@ button,[role="button"],.tab,.seg button,.opt,.sw,.btn{-webkit-user-select:none;u
 .scrub-win{position:absolute;top:-4px;bottom:-4px;border-radius:7px;box-shadow:0 0 0 2px var(--blue);background:rgb(0 112 224 / .07);pointer-events:none}
 .scrub-axis{display:flex;justify-content:space-between;margin-top:10px;font-size:12px;line-height:16px;color:var(--sub)}
 .amt{flex:none;min-width:112px;text-align:right}
+
+/* Home: the week strip and three stat tiles */
+.weekstrip{display:flex;gap:6px;justify-content:space-between;max-width:420px;margin-top:20px}
+.wd{display:flex;flex-direction:column;align-items:center;gap:6px}
+.wl{font-size:12px;line-height:16px;color:var(--sub)}
+.wc{width:44px;height:44px;border:0;border-radius:50%;font:inherit;font-size:14px;font-weight:500;font-variant-numeric:tabular-nums;cursor:pointer;transition:scale 160ms var(--out),box-shadow 160ms var(--out)}
+.wc:active{scale:.96}
+.wc-ok{background:#111;color:#fff}
+.wc-breach{background:#FFD3CE;color:#B42318}
+.wc-unknown{background:#E4E4E7;color:#6B6B6B}
+.wc.sel{box-shadow:0 0 0 2px #fff,0 0 0 4px var(--blue)}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:20px}
+.stat{padding:16px;border-radius:16px;background:#fff;box-shadow:var(--elev)}
+.sl{font-size:13px;line-height:16px;color:var(--sub)}
+.sv{margin-top:6px;font-size:30px;line-height:34px;font-weight:500;letter-spacing:-.03em;color:var(--ink)}
+.sv-of{font-size:15px;font-weight:400;letter-spacing:0;color:var(--sub)}
+.ss{margin-top:6px;font-size:13px;line-height:18px;color:var(--sub);text-wrap:pretty}
+.ss b{font-weight:500}.ss .up{color:#0E7A2F}.ss .down{color:#B42318}
+@media (max-width:899px){
+  .stats{grid-template-columns:1fr 1fr}
+  .stats .stat:last-child{grid-column:1 / -1}
+}
+@media (hover:hover) and (pointer:fine){
+  .wc:not(.sel):hover{box-shadow:0 0 0 2px #fff,0 0 0 4px var(--line2)}
+}
+
+.stalenote{margin:4px 20px 0;padding:10px 14px;border-radius:12px;background:#FFF8EA;box-shadow:inset 0 0 0 1px #F3DDB0;font-size:13px;line-height:18px;color:var(--ink2)}
+@media (min-width:900px){.stalenote{margin:4px 24px 0}}

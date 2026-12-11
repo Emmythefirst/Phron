@@ -1,5 +1,6 @@
 import { useMemo, useRef, type KeyboardEvent, type PointerEvent } from "react";
 import { dateLabel, weekday } from "../format";
+import { dayLabelTs } from "../metrics";
 import type { DayStatus, Review } from "../types";
 
 /** One colour per day: broken if any rule broke, kept if any was checked and none broke, otherwise no data. */
@@ -45,14 +46,14 @@ export function Scrubber({ r, end, onChange, playing, onPlay }: { r: Review; end
       <div
         ref={ref} className="scrub-track" role="slider" tabIndex={0} aria-label="Day to look at"
         aria-valuemin={min} aria-valuemax={n - 1} aria-valuenow={end}
-        aria-valuetext={`The 7 days to ${weekday(r.dayTs[end])}, ${dateLabel(r.dayTs[end])}`}
+        aria-valuetext={`The 7 days to ${weekday(dayLabelTs(r, end))}, ${dateLabel(dayLabelTs(r, end))}`}
         style={{ gridTemplateColumns: `repeat(${n}, 1fr)` }}
         onPointerDown={down} onPointerMove={move} onKeyDown={key}
       >
         {states.map((s, i) => <span key={i} className={`sd sd-${s}`} />)}
         <span className="scrub-win" style={{ left: `calc((100% + 2px) * ${start} / ${n})`, width: `calc((100% + 2px) * ${end - start + 1} / ${n} - 2px)` }} />
       </div>
-      <div className="scrub-axis"><span>{dateLabel(r.dayTs[0])}</span><span>Today</span></div>
+      <div className="scrub-axis"><span>{dateLabel(dayLabelTs(r, 0))}</span><span>Today</span></div>
     </div>
   );
 }

@@ -5,7 +5,8 @@ import { activeAddress, connectWallet, signText } from "./wallet";
 import { go } from "./router";
 import { SOLANA_ADDRESS } from "./format";
 
-type Load = { status: "idle" } | { status: "loading" } | { status: "ready"; data: Review } | { status: "error"; message: string };
+/** `stale`: shown from the copy saved on this device while a fresh one loads. `error`: that refresh failed, the saved copy stays. */
+type Load = { status: "idle" } | { status: "loading" } | { status: "ready"; data: Review; stale?: boolean; error?: string } | { status: "error"; message: string };
 interface Session { token: string; address: string }
 
 interface Ctx {
@@ -42,6 +43,23 @@ const LS = {
   del(k: string) { try { localStorage.removeItem(k); } catch { /* private mode */ } },
 };
 
+/* The last review for each wallet is kept on this device so the app opens instantly and survives a slow or failed refresh. */
+const cacheKey = (a: string, preset: string | null) => `phron.review.${a}.${preset ?? "saved"}`;
+function readCache(a: string, preset: string | null): Review | null {
+  if (import.meta.env.DEV && window.location.search.includes("data=")) return null; // dev stress data must never be cached
+  try {
+    const r = JSON.parse(LS.get(cacheKey(a, preset)) ?? "null");
+    return r && r.address === a && typeof r.generatedAt === "string" && Array.isArray(r.dayTs) && r.now ? (r as Review) : null;
+  } catch { return null; }
+}
+function writeCache(a: string, preset: string | null, r: Review) {
+  if (import.meta.env.DEV && window.location.search.includes("data=")) return;
+  LS.set(cacheKey(a, preset), JSON.stringify(r));
+}
+function clearCaches() {
+  try { Object.keys(localStorage).filter((k) => k.startsWith("phron.review.")).forEach((k) => localStorage.removeItem(k)); } catch { /* private mode */ }
+}
+
 function initialAddress(): string | null {
   const q = new URLSearchParams(window.location.search).get("wallet");
   if (q && SOLANA_ADDRESS.test(q)) return q;
@@ -74,10 +92,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => { api.sample().then((s) => setSample(s.address)).catch(() => {}); }, []);
 
-  // Land on Today when an address arrives from the URL (e.g. the link in an email).
+  // Land on Home when an address arrives from the URL (e.g. the link in an email).
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get("wallet")) {
-      go("/today");
+      go("/home");
       window.history.replaceState(null, "", window.location.pathname + window.location.hash);
     }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -85,10 +103,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!address) { setLoad({ status: "idle" }); return; }
     let live = true;
-    setLoad((l) => (l.status === "ready" && l.data.address === address ? l : { status: "loading" }));
+    const cached = readCache(address, preset);
+    setLoad((l) => (l.status === "ready" && l.data.address === address ? { ...l, error: undefined } : cached ? { status: "ready", data: cached, stale: true } : { status: "loading" }));
     api.review(address, preset ?? undefined)
-      .then((data) => live && setLoad({ status: "ready", data }))
-      .catch((e: ApiError) => live && setLoad({ status: "error", message: e.message }));
+      .then((data) => { if (!live) return; setLoad({ status: "ready", data }); writeCache(address, preset, data); })
+      .catch((e: ApiError) => { if (live) setLoad((l) => (l.status === "ready" ? { ...l, error: e.message } : { status: "error", message: e.message })); });
     return () => { live = false; };
   }, [address, preset, tick]);
 
@@ -96,13 +115,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     LS.set("phron.address", a);
     setPreset(null);
     setAddress(a);
-    go("/today");
+    go("/home");
   }, []);
 
   const signOutSession = useCallback(() => { LS.del("phron.session"); setSession(null); }, []);
 
   const leave = useCallback(() => {
     LS.del("phron.address");
+    clearCaches();
     signOutSession();
     setAddress(null);
     setPreset(null);

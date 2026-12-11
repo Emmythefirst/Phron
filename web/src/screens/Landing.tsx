@@ -307,7 +307,7 @@ const HOW = [
 export default function Landing() {
   const { open, sample, address } = useStore();
   const trySample = () => (sample ? open(sample) : go("/connect"));
-  const primary = () => go(address ? "/today" : "/connect");
+  const primary = () => go(address ? "/home" : "/connect");
   return (
     <div id="landing">
       <div className="topband">

@@ -1,0 +1,66 @@
+import { dateLabel, usd, weekday } from "../format";
+import { dayLabelTs, exitSummary, dayState, streaks, weekCompare } from "../metrics";
+import { CountUp } from "./ui";
+import type { Review } from "../types";
+
+const dayOfMonth = (ts: number) => new Date(ts * 1000).getUTCDate();
+const STATE_WORD = { ok: "kept", breach: "broken", unknown: "no data" } as const;
+
+/** The seven days of the current window, one circle each. Tap a day to see how each rule did on it. */
+export function WeekStrip({ r, end, sel, onPick }: { r: Review; end: number; sel: number; onPick: (i: number) => void }) {
+  const lo = Math.max(0, end - 6);
+  const idx = Array.from({ length: end - lo + 1 }, (_, k) => lo + k);
+  return (
+    <div className="weekstrip" role="group" aria-label="The last seven days">
+      {idx.map((i, k) => {
+        const s = dayState(r, i);
+        const ts = dayLabelTs(r, i);
+        return (
+          <div key={i} className="wd in" style={{ ["--i" as string]: 1 + k * 0.6 }}>
+            <span className="wl" aria-hidden="true">{weekday(ts).charAt(0)}</span>
+            <button
+              className={`wc wc-${s}${i === sel ? " sel" : ""}`}
+              aria-pressed={i === sel}
+              aria-label={`${weekday(ts)} ${dateLabel(ts)}: ${STATE_WORD[s]}`}
+              onClick={() => onPick(i)}
+            >{dayOfMonth(ts)}</button>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Three numbers worth a glance: this week against the last, the clean streak, and what you could really sell for. */
+export function StatTiles({ r, end, live }: { r: Review; end: number; live: boolean }) {
+  const w = weekCompare(r, end);
+  const st = streaks(r, end);
+  const ex = exitSummary(r);
+  const diff = w.prev ? w.kept - w.prev.kept : null;
+  const gap = ex.paper - ex.exit;
+  const num = (n: number) => (live ? <CountUp value={n} /> : <span className="num">{n}</span>);
+  return (
+    <div className="stats">
+      <div className="stat in" style={{ ["--i" as string]: 3 }}>
+        <div className="sl">This week</div>
+        <div className="sv">{num(w.kept)} <span className="sv-of">of {w.known}</span></div>
+        <div className="ss">
+          {diff == null ? "Not enough history to compare yet" : diff > 0 ? <><b className="up">Up {diff}</b> on the week before</> : diff < 0 ? <><b className="down">Down {-diff}</b> on the week before</> : "Same as the week before"}
+        </div>
+      </div>
+      <div className="stat in" style={{ ["--i" as string]: 3.6 }}>
+        <div className="sl">Clean streak</div>
+        <div className="sv">{num(st.current)} <span className="sv-of">{st.current === 1 ? "day" : "days"}</span></div>
+        <div className="ss">{st.best === 0 ? "No clean day yet in this history" : `Best so far: ${st.best} ${st.best === 1 ? "day" : "days"}`}</div>
+      </div>
+      <div className="stat in" style={{ ["--i" as string]: 4.2 }}>
+        <div className="sl">If you sold it all</div>
+        <div className="sv num">{usd(ex.exit)}</div>
+        <div className="ss">
+          of {usd(ex.paper)} on paper{gap > 0.5 ? <>, {usd(gap)} less</> : null}
+          {ex.noRoute > 0 ? <>. {ex.noRoute} {ex.noRoute === 1 ? "token has" : "tokens have"} no sell route.</> : null}
+        </div>
+      </div>
+    </div>
+  );
+}

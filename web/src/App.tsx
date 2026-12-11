@@ -1,7 +1,7 @@
 import { Screen, TabBar, Toast } from "./components/ui";
 import { useRoute } from "./router";
 import Connect from "./screens/Connect";
-import Today from "./screens/Today";
+import Home from "./screens/Home";
 import Holdings from "./screens/Holdings";
 import TokenDetail from "./screens/TokenDetail";
 import Options from "./screens/Options";
@@ -25,7 +25,7 @@ export default function App() {
     <div className="app">
       <Screen name={route.name === "token" || route.name === "options" ? `${route.name}` : screen} key={route.name === "token" || route.name === "options" ? `${route.name}/${route.mint}` : screen}>
         {screen === "connect" && <Connect />}
-        {screen === "today" && <Today />}
+        {screen === "home" && <Home />}
         {screen === "holdings" && <Holdings />}
         {route.name === "token" && address && <TokenDetail mint={route.mint} />}
         {route.name === "options" && address && <Options mint={route.mint} />}

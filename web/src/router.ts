@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 export type Route =
   | { name: "landing" }
   | { name: "connect" }
-  | { name: "today" }
+  | { name: "home" }
   | { name: "holdings" }
   | { name: "token"; mint: string }
   | { name: "options"; mint: string; fraction?: number }
@@ -17,7 +17,8 @@ export function parse(hash: string): Route {
   const seg = path.split("/").filter(Boolean);
   const q = new URLSearchParams(query);
   switch (seg[0]) {
-    case "today": return { name: "today" };
+    case "home":
+    case "today": return { name: "home" }; // "today" is the old name: bookmarks and emailed links still land here
     case "holdings": return { name: "holdings" };
     case "token": return seg[1] ? { name: "token", mint: seg[1] } : { name: "holdings" };
     case "options": return seg[1] ? { name: "options", mint: seg[1], fraction: q.get("f") ? Number(q.get("f")) : undefined } : { name: "holdings" };

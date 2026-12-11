@@ -3,15 +3,7 @@ export type Day = "ok" | "breach" | "unknown";
 export const SNAP = {
   "wallet": "2rtb…D7EE",
   "captured": "11 Dec 2026",
-  "days": [
-    "Sun",
-    "Mon",
-    "Tue",
-    "Wed",
-    "Thu",
-    "Fri",
-    "Today"
-  ],
+  "days": ["Sat", "Sun", "Mon", "Tue", "Wed", "Thu", "Today"],
   "rings": {
     "allocation": [
       "breach",
@@ -170,11 +162,11 @@ export const SNAP = {
   },
   "events": [
     {
-      "day": 4,
+      "day": 5,
       "text": "Swapped $221 of SOL for NOVA"
     },
     {
-      "day": 5,
+      "day": 6,
       "text": "Swapped $39 of USDC for GTA6"
     },
     {

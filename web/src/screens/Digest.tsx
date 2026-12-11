@@ -14,7 +14,7 @@ export default function Digest() {
 function NoWeeks() {
   return (
     <>
-      <Top back={{ to: "/today", label: "Today" }} />
+      <Top back={{ to: "/home", label: "Home" }} />
       <main className="pad" style={{ paddingTop: 4 }}>
         <h1 className="h1 in">No week to review yet. <span className="dim">Phron needs at least one full week of activity in this wallet.</span></h1>
         <Credit show={["data"]} />
@@ -49,7 +49,7 @@ function View({ r }: { r: Review }) {
 
   return (
     <>
-      <Top back={{ to: "/today", label: "Today" }} />
+      <Top back={{ to: "/home", label: "Home" }} />
       <main className="pad" style={{ paddingTop: 4 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
           <h1 className="sr">Weekly review</h1>

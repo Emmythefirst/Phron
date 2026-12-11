@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { go, type Route } from "../router";
 import { useStore } from "../store";
-import { RING_COLOR, RING_NAME, RULE_RING, initial, safeLogo, short, tint, weekday } from "../format";
+import { RING_COLOR, RING_NAME, RULE_RING, ago, initial, safeLogo, short, tint, weekday } from "../format";
 import type { Attribution, DayStatus, Review, Ring } from "../types";
 
 /* ---------- icons (same 20px stroke set as the design) ---------- */
@@ -11,7 +11,7 @@ const I = ({ children, size = 20 }: { children: ReactNode; size?: number }) => (
 export const Icon = {
   chevron: (s = 16) => <I size={s}><path d="m8 4.5 5.5 5.5L8 15.5" /></I>,
   back: () => <I><path d="M12 4.5 6.5 10l5.5 5.5" /></I>,
-  today: () => <I><circle cx="10" cy="10" r="7" /><circle cx="10" cy="10" r="3" /></I>,
+  home: () => <I><path d="M3.5 9 10 3.5 16.5 9v6.5a1 1 0 0 1-1 1h-3.5v-4.5h-4v4.5H4.5a1 1 0 0 1-1-1Z" /></I>,
   holdings: () => <I><path d="M3 6.5A2 2 0 0 1 5 4.5h9.5a1 1 0 0 1 1 1V7" /><path d="M3 6.5V14a2 2 0 0 0 2 2h10a1 1 0 0 0 1-1V8.5a1 1 0 0 0-1-1H5a2 2 0 0 1-2-1Z" /><circle cx="13" cy="11.7" r=".6" fill="currentColor" /></I>,
   timeline: () => <I><path d="M6 4v12" /><circle cx="6" cy="6" r="1.6" /><circle cx="6" cy="14" r="1.6" /><path d="M10 6h6M10 14h6" /></I>,
   rules: () => <I><path d="M4 6h7M15 6h1M4 14h1M9 14h7" /><circle cx="13" cy="6" r="2" /><circle cx="7" cy="14" r="2" /></I>,
@@ -28,7 +28,7 @@ export const Logo = ({ size = 22 }: { size?: number }) => (
 
 /* ---------- chrome ---------- */
 export function Top({ back }: { back?: { to: string; label: string } }) {
-  const { address, isSample, leave } = useStore();
+  const { address, isSample, leave, load, reload } = useStore();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -40,6 +40,7 @@ export function Top({ back }: { back?: { to: string; label: string } }) {
     return () => { document.removeEventListener("mousedown", off); document.removeEventListener("keydown", esc); };
   }, [open]);
   return (
+    <>
     <div className="top" style={back ? { paddingTop: 8 } : undefined} ref={ref}>
       {back ? (
         <a className="back" href={`#${back.to}`}>{Icon.back()}{back.label}</a>
@@ -60,11 +61,18 @@ export function Top({ back }: { back?: { to: string; label: string } }) {
         </div>
       )}
     </div>
+    {load.status === "ready" && load.error && (
+      <div className="stalenote" role="status">
+        Could not refresh. Showing your last saved check, updated {ago(load.data.generatedAt)}.{" "}
+        <button className="linkbtn" onClick={reload}>Try again</button>
+      </div>
+    )}
+    </>
   );
 }
 
 const TABS: { to: string; label: string; icon: () => ReactNode; names: Route["name"][] }[] = [
-  { to: "/today", label: "Today", icon: Icon.today, names: ["today", "digest", "options"] },
+  { to: "/home", label: "Home", icon: Icon.home, names: ["home", "digest", "options"] },
   { to: "/holdings", label: "Holdings", icon: Icon.holdings, names: ["holdings", "token"] },
   { to: "/timeline", label: "Timeline", icon: Icon.timeline, names: ["timeline"] },
   { to: "/rules", label: "Rules", icon: Icon.rules, names: ["rules", "email"] },
@@ -287,7 +295,12 @@ export function ringDays(r: Review, end: number = r.dayTs.length - 1): RingDays 
   });
   return out;
 }
-export function lastSevenTs(r: Review, end: number = r.dayTs.length - 1): number[] { return r.dayTs.slice(Math.max(0, end - 6), end + 1); }
+/** The calendar day of each of the seven entries ending at `end` (a saved midnight check describes the day before it). */
+export function lastSevenTs(r: Review, end: number = r.dayTs.length - 1): number[] {
+  const last = r.dayTs.length - 1;
+  const lo = Math.max(0, end - 6);
+  return r.dayTs.slice(lo, end + 1).map((t, k) => (lo + k >= last ? t : t - 86400));
+}
 
 const BROKEN = "#FFD3CE";
 const UNKNOWN = "#E4E4E7";

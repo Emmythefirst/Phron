@@ -54,7 +54,7 @@ function View({ r, mint }: { r: Review; mint: string }) {
   useEffect(() => { setPreview(null); setSig(null); }, [pick]);
 
   if (!h) {
-    return (<><Top back={{ to: "/today", label: "Today" }} /><main className="pad"><h1 className="h1">Not in this wallet. <span className="dim">That token is not among the holdings Phron can price.</span></h1></main></>);
+    return (<><Top back={{ to: "/home", label: "Home" }} /><main className="pad"><h1 className="h1">Not in this wallet. <span className="dim">That token is not among the holdings Phron can price.</span></h1></main></>);
   }
 
   const symbol = h.symbol ?? "this token";
@@ -86,7 +86,7 @@ function View({ r, mint }: { r: Review; mint: string }) {
 
   return (
     <>
-      <Top back={{ to: "/today", label: "Today" }} />
+      <Top back={{ to: "/home", label: "Home" }} />
       <main className="pad wide" style={{ paddingTop: 4 }}>
         <h1 className="h1">
           {allNoRoute ? <>No route to sell {symbol} was found. <span className="dim">So there is nothing to preview.</span></>
@@ -102,7 +102,7 @@ function View({ r, mint }: { r: Review; mint: string }) {
             </div>
             <div className="note">Your options are to hold it, or to change a rule so it matches what you actually can do.</div>
             <a className="btn btn-secondary" href="#/rules">Review your rules</a>
-            <a className="btn btn-ghost" href="#/today">Leave it as it is</a>
+            <a className="btn btn-ghost" href="#/home">Leave it as it is</a>
           </div>
         ) : (
           <div className="cols cols-opt">
@@ -160,7 +160,7 @@ function View({ r, mint }: { r: Review; mint: string }) {
                 <button className="btn btn-primary" onClick={doPreview} disabled={preview === "loading" || !s || s === "loading" || s.status !== "ok"}>
                   {preview === "loading" ? <><span className="spin" />Building and simulating</> : "Preview swap in your wallet"}
                 </button>
-                <a className="btn btn-secondary" href="#/today">Leave it as it is</a>
+                <a className="btn btn-secondary" href="#/home">Leave it as it is</a>
                 <p className="cap" style={{ margin: 0, textAlign: "center" }}>
                   {over ? "Leaving it keeps today's allocation check broken. Nothing else changes." : "Leaving it changes nothing."}
                 </p>

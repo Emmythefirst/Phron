@@ -3,11 +3,13 @@ import { Badge, Chevron, CountUp, Credit, Disclaimer, Gate, Legend, Rings, Top, 
 import { RULE_LABEL, RULE_ORDER, focusToken, nameList, needsALook } from "../copy";
 import { RING_COLOR, RING_NAME, ago, dateLabel, usd, weekday } from "../format";
 import { Scrubber } from "../components/Scrubber";
+import { dayLabelTs } from "../metrics";
+import { StatTiles, WeekStrip } from "../components/HomeParts";
 import type { Review, Ring } from "../types";
 
 const RINGS: Ring[] = ["allocation", "exposure", "exitReady"];
 
-export default function Today() {
+export default function Home() {
   return <Gate wide>{(r) => <View r={r} />}</Gate>;
 }
 
@@ -16,6 +18,9 @@ function View({ r }: { r: Review }) {
   const latest = r.dayTs.length - 1;
   const [end, setEnd] = useState(latest);
   const [playing, setPlaying] = useState(false);
+  const [selDay, setSelDay] = useState<number | null>(null); // a day circle the person tapped, for the per-rule breakdown
+  const sel = selDay ?? end;
+  const showDay = selDay != null || end !== latest;
   const isNow = end === latest;
   const days = ringDays(r, end);
   const ts = lastSevenTs(r, end);
@@ -25,7 +30,8 @@ function View({ r }: { r: Review }) {
     return () => window.clearInterval(t);
   }, [playing, latest]);
   useEffect(() => { if (playing && end >= latest) setPlaying(false); }, [playing, end, latest]);
-  const scrub = (i: number) => { setPlaying(false); setEnd(i); };
+  const scrub = (i: number) => { setPlaying(false); setSelDay(null); setEnd(i); };
+  const pick = (i: number) => { setPlaying(false); setSelDay((c) => (c === i ? null : i)); };
   const play = () => { if (!playing && end >= latest) setEnd(Math.min(6, latest)); setPlaying((p) => !p); };
   const looks = needsALook(r);
   const focus = focusToken(r);
@@ -62,6 +68,13 @@ function View({ r }: { r: Review }) {
               <button className="linkbtn rt" style={{ minHeight: 44 }} onClick={() => scrub(latest)}>Back to today</button>
             </>
           )
+        )}
+
+        {!noData && (
+          <>
+            <WeekStrip r={r} end={end} sel={sel} onPick={pick} />
+            <StatTiles r={r} end={end} live={isNow} />
+          </>
         )}
 
         <div className="cols">
@@ -101,15 +114,15 @@ function View({ r }: { r: Review }) {
         </a>}
         </div>
         <div className="col-r">
-        {!noData && !isNow && (
+        {!noData && showDay && (
           <section>
             <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", marginBottom: 8 }}>
-              <h2 className="sec">{weekday(r.dayTs[end])}, {dateLabel(r.dayTs[end])}</h2>
-              <span className="cap">How each rule did that day</span>
+              <h2 className="sec">{sel === latest ? "Today" : `${weekday(dayLabelTs(r, sel))}, ${dateLabel(dayLabelTs(r, sel))}`}</h2>
+              <span className="cap">How each rule did {sel === latest ? "today" : "that day"}</span>
             </div>
             <div className="panel">
               {RULE_ORDER.filter((k) => r.rules[k] != null).map((k) => {
-                const st = r.ruleHistories.find((h) => h.rule === k)?.days[end] ?? "unknown";
+                const st = r.ruleHistories.find((h) => h.rule === k)?.days[sel] ?? "unknown";
                 const meta = RULE_LABEL[k];
                 const lim = `${k === "minUsdcPct" || k === "minTokenAgeDays" ? "At least" : "At most"} ${r.rules[k]}${meta.unit === "%" ? "%" : " days"}`;
                 return (
@@ -120,10 +133,10 @@ function View({ r }: { r: Review }) {
                 );
               })}
             </div>
-            <div className="note" style={{ marginTop: 12 }}>Earlier days are rebuilt from your trades and balances. Holder and exit data are only known for days Phron saved a check, so those days stay grey.</div>
+            {sel !== latest && <div className="note" style={{ marginTop: 12 }}>Earlier days are rebuilt from your trades and balances. Holder and exit data are only known for days Phron saved a check, so those days stay grey.</div>}
           </section>
         )}
-        {!noData && isNow && <section className="in" style={{ ["--i" as string]: 2 }}>
+        {!noData && !showDay && <section className="in" style={{ ["--i" as string]: 2 }}>
           <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", marginBottom: 8 }}>
             <h2 className="sec">{looks.length ? "Needs a look" : "All within your rules"}</h2>
             <span className="cap">Updated {ago(r.generatedAt)}</span>
@@ -143,12 +156,12 @@ function View({ r }: { r: Review }) {
           )}
         </section>}
 
-        {isNow && notes.length > 0 && (
+        {!showDay && notes.length > 0 && (
           <section className="in" style={{ ["--i" as string]: 3, marginTop: 12, display: "flex", flexDirection: "column", gap: 8 }}>
             {notes.map((o) => <div key={o.kind + o.token} className="note warn">{o.text}</div>)}
           </section>
         )}
-        {isNow && r.now.unpriced.length > 0 && (
+        {!showDay && r.now.unpriced.length > 0 && (
           <div className="note in" style={{ ["--i" as string]: 3, marginTop: 8 }}>
             {r.now.unpriced.length} {r.now.unpriced.length === 1 ? "token has" : "tokens have"} no price ({nameList(r.now.unpriced.map((u) => u.symbol ?? "an unknown token"))}), so {r.now.unpriced.length === 1 ? "it is" : "they are"} left out of every total.
           </div>
