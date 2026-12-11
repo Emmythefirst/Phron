@@ -189,7 +189,7 @@ function ScenarioCard({ r, h, s }: { r: Review; h: Holding; s: Extract<Scenario,
       </div>
       <div className="track" style={{ marginTop: 10, height: 6 }}>
         <div className="fill" style={{ height: 6, width: "100%", background: "#D4D4D8", transform: `scaleX(${w(s.shareBeforePct) / 100})` }} />
-        <div className="fill" style={{ height: 6, width: "100%", background: "#0070E0", transform: `scaleX(${w(s.shareAfterPct) / 100})`, transition: "transform 300ms var(--ease)" }} />
+        <div className="fill" style={{ height: 6, width: "100%", background: "var(--blue)", transform: `scaleX(${w(s.shareAfterPct) / 100})`, transition: "transform 300ms var(--ease)" }} />
         {limit != null && <span className="tick" style={{ left: `${limit}%`, top: -4, height: 14 }} />}
       </div>
       <div className="cap" style={{ marginTop: 6 }}>{limit != null ? `Your limit is ${pct(limit, 0)}, marked by the tick.` : "No single-token limit is set."}</div>

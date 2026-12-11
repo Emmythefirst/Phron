@@ -25,7 +25,7 @@ function NoWeeks() {
 }
 
 const signed = (n: number) => (Math.abs(n) < 0.005 ? "$0.00" : n < 0 ? `${MINUS}${usd(Math.abs(n))}` : `+${usd(n)}`);
-const tone = (n: number) => (n > 0.005 ? "#0E7A2F" : "#111");
+const tone = (n: number) => (n > 0.005 ? "var(--ok-ink)" : "var(--ink)");
 
 function View({ r, week }: { r: Review; week?: number }) {
   const { address, isSample } = useStore();
@@ -86,7 +86,7 @@ function View({ r, week }: { r: Review; week?: number }) {
         <div className="panel in" style={{ ["--i" as string]: 2, marginTop: 16, display: "grid", gridTemplateColumns: "repeat(4,minmax(0,1fr))" }}>
           {[
             { k: "Start", v: usd(x.startValueUsd), c: undefined },
-            { k: "Added", v: signed(added), c: added > 0.005 ? "#0E7A2F" : undefined },
+            { k: "Added", v: signed(added), c: added > 0.005 ? "var(--ok-ink)" : undefined },
             { k: "Holdings", v: signed(x.performanceUsd), c: undefined },
             { k: "End", v: usd(x.endValueUsd), c: undefined },
           ].map((c, i) => (

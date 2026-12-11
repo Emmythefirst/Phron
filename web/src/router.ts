@@ -8,7 +8,7 @@ export type Route =
   | { name: "token"; mint: string }
   | { name: "options"; mint: string; fraction?: number }
   | { name: "insights" }
-  | { name: "rules" }
+  | { name: "rules"; set?: string }
   | { name: "rule"; rule: string }
   | { name: "you" }
   | { name: "email" }
@@ -27,7 +27,7 @@ export function parse(hash: string): Route {
     case "options": return seg[1] ? { name: "options", mint: seg[1], fraction: q.get("f") ? Number(q.get("f")) : undefined } : { name: "portfolio" };
     case "insights":
     case "timeline": return { name: "insights" }; // "timeline" is the old name
-    case "rules": return seg[1] ? { name: "rule", rule: seg[1] } : { name: "rules" };
+    case "rules": return seg[1] ? { name: "rule", rule: seg[1] } : { name: "rules", set: q.get("set") ?? undefined };
     case "you": return { name: "you" };
     case "email": return { name: "email" };
     case "digest": return { name: "digest", week: q.get("w") != null ? Number(q.get("w")) : undefined };

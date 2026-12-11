@@ -6,8 +6,9 @@ import {
   observations, ruleHistories, ruleTransitionEvents, suggestSingleTokenLimits,
 } from "./engine/insights.ts";
 import { Flow, Holding, Snapshot, Swap, kindOf } from "./engine/types.ts";
+import { evaluateHabits } from "./engine/rules.ts";
 import { collapseSwaps, fetchBalances, fetchTrades, fetchTransfers, Transfer } from "./data/wallet.ts";
-import { DailyCloses, dailyCloses, dayStart, priceAtMidnight, priceAtTs, solSparkline, sparkline, staleDays } from "./data/prices.ts";
+import { DailyCloses, STALE_AFTER_DAYS, dailyCloses, dayStart, lastClose, priceAtMidnight, priceAtTs, solHistory, solSparkline, sparkline, staleDays, priceHistory, PricePoint } from "./data/prices.ts";
 import { tokenImages } from "./data/tokenMeta.ts";
 import { ExitQuote, exitQuote } from "./data/jupiter.ts";
 import { TokenIndicators, tokenIndicators } from "./data/tokenFacts.ts";
@@ -52,6 +53,8 @@ export interface HoldingView {
   imageUrl: string | null;
   /** last 14 daily closes for a trend line, null when stale or flat */
   spark: number[] | null;
+  /** daily closes for the last ~60 days (oldest first), null when the price is stale or flat */
+  prices: PricePoint[] | null;
 }
 
 export interface WeekView {
@@ -127,6 +130,20 @@ export async function buildReview(address: string, opts: ReviewOptions = {}): Pr
   await mapLimit(universe, 6, async (t) => void closes.set(t, await dailyCloses(t)));
   if (universe.length >= 40) notes.push("Only the 40 most relevant tokens were priced historically.");
 
+  // A token that has not traded for over a week has no live market price: the figure CoinGecko shows is a stale mark
+  // that differs from its last real candle, which made today's value jump away from history. Value such tokens at their
+  // last traded price everywhere, so today and every past day agree.
+  let restated = 0;
+  for (const h of bal.holdings) {
+    if (h.balance <= 0 || kindOf(h.token) !== "other") continue;
+    const c = closes.get(h.token);
+    if (!c) continue;
+    const stale = staleDays(c, now);
+    const last = lastClose(c, now);
+    if (stale != null && stale > STALE_AFTER_DAYS && last != null) { h.priceUsd = last; restated++; }
+  }
+  if (restated > 0) notes.push(`${restated} ${restated === 1 ? "token has" : "tokens have"} not traded for over a week, so ${restated === 1 ? "it is" : "they are"} valued at the last price ${restated === 1 ? "it" : "they"} traded at, not a live price.`);
+
   const currentBal = new Map(bal.holdings.map((h) => [h.token, h]));
   const symbols = new Map<string, string | null>(bal.holdings.map((h) => [h.token, h.symbol ?? null]));
   for (const t of tr.transfers) if (!symbols.has(t.token)) symbols.set(t.token, t.symbol ?? null);
@@ -190,6 +207,7 @@ export async function buildReview(address: string, opts: ReviewOptions = {}): Pr
 
   const images = await tokenImages(bal.holdings.filter((h) => h.balance > 0).map((h) => h.token).slice(0, 60));
   const solSpark = bal.holdings.some((h) => h.balance > 0 && kindOf(h.token) === "sol") ? await solSparkline() : null;
+  const solHist = bal.holdings.some((h) => h.balance > 0 && kindOf(h.token) === "sol") ? await solHistory() : null;
   const factsNow: Record<string, TokenFacts> = {};
   const views: HoldingView[] = bal.holdings
     .filter((h) => h.balance > 0)
@@ -213,6 +231,7 @@ export async function buildReview(address: string, opts: ReviewOptions = {}): Pr
         priceStaleDays: kindOf(h.token) === "other" && c ? staleDays(c, now) : null,
         exits: d?.exits ?? [], indicators: d?.ind ?? null, facts,
         imageUrl: images.get(h.token) ?? null,
+        prices: kindOf(h.token) === "sol" ? solHist : kindOf(h.token) === "stable" || !c ? null : priceHistory(c, now),
         spark: kindOf(h.token) === "sol" ? solSpark : kindOf(h.token) === "stable" || !c ? null : sparkline(c, now),
       };
     })
@@ -248,6 +267,12 @@ export async function buildReview(address: string, opts: ReviewOptions = {}): Pr
   dayTs.push(now);
   maxShare.push(maxLongTailShare(liveSnap));
   dayValues.push(totalOf(liveSnap));
+
+
+  // Habit rules come from the swap history, not from balances, so they are added to every day, saved or rebuilt.
+  if (rules.maxSwapsPerWeek != null || rules.maxTradeUsd != null) {
+    daily.forEach((d, i) => d.push(...evaluateHabits(swaps, rules, dayTs[i], earliest)));
+  }
 
   const MIN_RULES = new Set<string>(["minUsdcPct", "minTokenAgeDays"]);
   const ruleSeries: Record<string, (number | null)[]> = {};
@@ -309,7 +334,7 @@ export async function buildReview(address: string, opts: ReviewOptions = {}): Pr
     rulesPreset: presetName,
     rules,
     now: {
-      totalUsd: bal.totalUsd,
+      totalUsd: total,
       holdings: views,
       unpriced: bal.holdings.filter((h) => h.balance > 0 && h.priceUsd == null).map((h) => ({ token: h.token, symbol: h.symbol ?? null, balance: h.balance, imageUrl: images.get(h.token) ?? null })),
     },

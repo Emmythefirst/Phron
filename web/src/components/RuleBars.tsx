@@ -1,10 +1,8 @@
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
-import { RULE_LABEL } from "../copy";
+import { RULE_LABEL, fmtRule, isMinRule } from "../copy";
 import { dateLabel, weekday } from "../format";
 import { dayLabelTs } from "../metrics";
 import type { Review, RuleKey } from "../types";
-
-const MIN_RULES = new Set<string>(["minUsdcPct", "minTokenAgeDays"]);
 
 /**
  * One bar per day: the rule's actual value that day, against a dashed line at the limit.
@@ -15,7 +13,7 @@ export function RuleBars({ r, rule }: { r: Review; rule: RuleKey }) {
   const days = r.ruleHistories.find((h) => h.rule === rule)?.days ?? [];
   const limit = r.rules[rule] ?? 0;
   const unit = RULE_LABEL[rule].unit;
-  const isMin = MIN_RULES.has(rule);
+  const isMin = isMinRule(rule);
   const n = values.length;
   const [sel, setSel] = useState<number | null>(null);
   const ref = useRef<HTMLDivElement>(null);
@@ -24,7 +22,7 @@ export function RuleBars({ r, rule }: { r: Review; rule: RuleKey }) {
   const real = values.filter((v): v is number => v != null);
   const cap = unit === "%" ? 100 : Infinity;
   const ymax = Math.min(cap, Math.max(limit * 2, ...real, 1) * 1.05);
-  const fmt = (v: number) => (unit === "%" ? `${v < 10 ? v.toFixed(1) : Math.round(v)}%` : `${Math.round(v)} days`);
+  const fmt = (v: number) => fmtRule(rule, v);
   const at = (clientX: number) => {
     const b = ref.current!.getBoundingClientRect();
     return Math.max(0, Math.min(n - 1, Math.floor(((clientX - b.left) / b.width) * n)));

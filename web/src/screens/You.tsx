@@ -3,9 +3,11 @@ import { Avatar, Credit, Disclaimer, Top } from "../components/ui";
 import { short } from "../format";
 import { go } from "../router";
 import { useStore } from "../store";
+import { useTheme, type ThemePref } from "../hooks";
 
 export default function You() {
   const { address, isSample, isOwner, wallets, nicks, setNick, open, forget, signOutSession, clearDevice, review, say } = useStore();
+  const theme = useTheme();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
   if (!address) { go("/connect"); return null; }
@@ -78,6 +80,16 @@ export default function You() {
 
           <div className="col-r-you">
             <section className="in" style={{ ["--i" as string]: 2 }}>
+              <h2 className="sec" style={{ marginBottom: 8 }}>Appearance</h2>
+              <div className="seg" role="group" aria-label="Theme">
+                {([["auto", "Auto"], ["light", "Light"], ["dark", "Dark"]] as [ThemePref, string][]).map(([id, label]) => (
+                  <button key={id} className={theme.pref === id ? "on" : ""} aria-pressed={theme.pref === id} onClick={() => theme.set(id)}>{label}</button>
+                ))}
+              </div>
+              <p className="cap" style={{ margin: "8px 0 0" }}>Auto follows your device. The home page stays light.</p>
+            </section>
+
+            <section className="in" style={{ ["--i" as string]: 2 }}>
               <h2 className="sec" style={{ marginBottom: 8 }}>Alerts</h2>
               <div className="panel">
                 <a className="row" href="#/email" style={{ minHeight: 64 }}>
@@ -93,7 +105,7 @@ export default function You() {
                 <button className="row rowbtn" onClick={download}><div className="grow1"><div className="rt">Download my data</div><div className="rs">Everything Phron computed for this address, as a JSON file</div></div></button>
                 <a className="row" href="#/email" style={{ minHeight: 64 }}><div className="grow1"><div className="rt">Delete what Phron stores about me</div><div className="rs">Saved rules, daily checks, email and reports. Needs you to sign in.</div></div><span className="sub chev">›</span></a>
                 {isOwner && <button className="row rowbtn" onClick={() => { signOutSession(); say("Signed out of this wallet."); }}><div className="grow1"><div className="rt">Sign out</div><div className="rs">You can keep reading. Saving rules will ask you to sign in again.</div></div></button>}
-                <button className="row rowbtn" onClick={() => { if (window.confirm("Remove every saved wallet, name and cached review from this device?")) clearDevice(); }}><div className="grow1"><div className="rt" style={{ color: "#B42318" }}>Clear this device</div><div className="rs">Removes saved wallets, names and cached reviews here. Nothing on the server changes.</div></div></button>
+                <button className="row rowbtn" onClick={() => { if (window.confirm("Remove every saved wallet, name and cached review from this device?")) clearDevice(); }}><div className="grow1"><div className="rt" style={{ color: "var(--bad-ink)" }}>Clear this device</div><div className="rs">Removes saved wallets, names and cached reviews here. Nothing on the server changes.</div></div></button>
               </div>
             </section>
 

@@ -4,7 +4,7 @@ import { RING_COLOR, RING_NAME, pct, usd } from "../format";
 import { SNAP, type Day } from "../landingData";
 import { go } from "../router";
 import { useStore } from "../store";
-import type { Ring } from "../types";
+import type { CoreRing as Ring } from "../types";
 import "../landing.css";
 
 const ATTR = "https://www.coingecko.com/en/api/?utm_source=phron&utm_medium=referral";
@@ -54,7 +54,7 @@ function LiveRings({ shown, size }: { shown: number; size: number }) {
           return (
             <g key={ring + i}>
               <circle {...common} stroke="#ECECE8" strokeWidth={9} strokeDasharray="8.6 61.4" />
-              <circle {...common} className="lseg" stroke={color} strokeWidth={s === "unknown" ? 3 : 9} strokeDasharray={on ? "8.6 61.4" : "0 70"} style={{ transitionDelay: on ? `${ri * 70}ms` : "0ms" }} />
+              <circle {...common} className="lseg" strokeWidth={s === "unknown" ? 3 : 9} strokeDasharray={on ? "8.6 61.4" : "0 70"} style={{ stroke: color, transitionDelay: on ? `${ri * 70}ms` : "0ms" }} />
             </g>
           );
         })

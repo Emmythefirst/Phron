@@ -1,6 +1,6 @@
 import { RuleBars } from "../components/RuleBars";
 import { Credit, Disclaimer, Gate, Top } from "../components/ui";
-import { RULE_LABEL, RULE_ORDER } from "../copy";
+import { RULE_LABEL, RULE_ORDER, limitText } from "../copy";
 import { pct } from "../format";
 import { ruleStreaks } from "../metrics";
 import type { Review, RuleKey } from "../types";
@@ -25,8 +25,7 @@ function View({ r, rule }: { r: Review; rule: RuleKey }) {
   const s = ruleStreaks(r, rule);
   const days = r.ruleHistories.find((h) => h.rule === rule)?.days ?? [];
   const today = days[days.length - 1] ?? "unknown";
-  const isMin = rule === "minUsdcPct" || rule === "minTokenAgeDays";
-  const lim = `${isMin ? "at least" : "at most"} ${limit}${meta.unit === "%" ? "%" : " days"}`;
+  const lim = limitText(rule, limit).toLowerCase();
   const rate = s.checked >= 1 ? (s.kept / s.checked) * 100 : null;
   return (
     <>

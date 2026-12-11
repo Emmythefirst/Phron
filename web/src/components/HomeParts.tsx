@@ -1,9 +1,9 @@
 import { Badge } from "./ui";
-import { RULE_LABEL, RULE_ORDER } from "../copy";
-import { dateLabel, usd, weekday } from "../format";
+import { RULE_LABEL, RULE_ORDER, limitText } from "../copy";
+import { RULE_RING, dateLabel, usd, weekday } from "../format";
 import { dayLabelTs, exitSummary, dayState, streaks, weekCompare } from "../metrics";
 import { CountUp } from "./ui";
-import type { Review } from "../types";
+import type { Review, Ring } from "../types";
 
 const dayOfMonth = (ts: number) => new Date(ts * 1000).getUTCDate();
 const STATE_WORD = { ok: "kept", breach: "broken", unknown: "no data" } as const;
@@ -67,6 +67,45 @@ export function StatTiles({ r, end, live }: { r: Review; end: number; live: bool
   );
 }
 
+const RING_BLURB: Record<string, string> = {
+  allocation: "How much of your wallet sits in one place: your biggest token and your USDC cushion.",
+  exposure: "What you hold, not how much: how new a token is and how few wallets own most of it.",
+  exitReady: "Whether you could actually leave: what it would cost to sell a whole position.",
+  habits: "What you do, not what you hold: how often you swap and how large your trades are.",
+};
+
+/** One ring opened up: the rules that make it, and how each did across the last seven days. */
+export function RingDetail({ r, ring, end }: { r: Review; ring: Ring; end: number }) {
+  const lo = Math.max(0, end - 6);
+  const idx = Array.from({ length: end - lo + 1 }, (_, k) => lo + k);
+  const rules = RULE_ORDER.filter((k) => r.rules[k] != null && RULE_RING[k] === ring);
+  return (
+    <div>
+      <p className="cap" style={{ margin: "0 0 12px" }}>{RING_BLURB[ring]}</p>
+      <div className="panel">
+        {rules.length === 0 && <div className="row" style={{ minHeight: 56 }}><div className="grow1 rs">No rule in this ring is switched on.</div></div>}
+        {rules.map((k) => {
+          const days = r.ruleHistories.find((h) => h.rule === k)?.days ?? [];
+          const meta = RULE_LABEL[k];
+          const lim = limitText(k, r.rules[k] as number);
+          return (
+            <a key={k} className="row sheetrow" href={`#/rules/${k}`}>
+              <div className="grow1">
+                <div className="rt">{meta.name}</div>
+                <div className="rs">{lim}</div>
+                <div className="minicells" role="img" aria-label={`Last seven days: ${idx.map((i) => (days[i] === "ok" ? "kept" : days[i] === "breach" ? "broken" : "no data")).join(", ")}`}>
+                  {idx.map((i) => <span key={i} className={`cell ${days[i] === "ok" ? "c-k" : days[i] === "breach" ? "c-b" : "c-u"}`} />)}
+                </div>
+              </div>
+              <span className="sub chev">›</span>
+            </a>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 /** How each of the five rules did on one day: Kept, Broken, or No data. Each row opens that rule's own page. */
 export function DayRules({ r, i }: { r: Review; i: number }) {
   return (
@@ -74,7 +113,7 @@ export function DayRules({ r, i }: { r: Review; i: number }) {
       {RULE_ORDER.filter((k) => r.rules[k] != null).map((k) => {
         const st = r.ruleHistories.find((h) => h.rule === k)?.days[i] ?? "unknown";
         const meta = RULE_LABEL[k];
-        const lim = `${k === "minUsdcPct" || k === "minTokenAgeDays" ? "At least" : "At most"} ${r.rules[k]}${meta.unit === "%" ? "%" : " days"}`;
+        const lim = limitText(k, r.rules[k] as number);
         return (
           <a key={k} className="row" href={`#/rules/${k}`} style={{ minHeight: 56 }}>
             <div className="grow1"><div className="rt">{meta.name}</div><div className="rs">{lim}</div></div>

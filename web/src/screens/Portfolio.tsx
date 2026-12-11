@@ -66,14 +66,14 @@ function View({ r }: { r: Review }) {
                     </div>
                     <div className="rs num">{pct(h.sharePct)} of wallet</div>
                     <div className="track" style={{ width: 150, marginTop: 8 }}>
-                      <div className="fill gr" style={{ width: `${(w / 100) * 150}px`, background: over ? "#111" : "#0070E0", animationDelay: "200ms" }} />
+                      <div className="fill gr" style={{ width: `${(w / 100) * 150}px`, background: over ? "var(--kept)" : "var(--blue)", animationDelay: "200ms" }} />
                       {limit != null && h.kind === "other" && <span className="tick" style={{ left: `${(limit / 100) * 150}px` }} />}
                     </div>
                   </div>
                   {h.spark && <Spark values={h.spark} />}
                   <div className="amt">
                     <div className="rt num">{usd(h.paperUsd)}</div>
-                    <div className="rs num" style={ex.tone === "bad" ? { color: "#B42318", fontWeight: 500 } : undefined}>{ex.text}</div>
+                    <div className="rs num" style={ex.tone === "bad" ? { color: "var(--bad-ink)", fontWeight: 500 } : undefined}>{ex.text}</div>
                   </div>
                 </a>
               );

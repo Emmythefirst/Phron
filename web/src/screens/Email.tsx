@@ -101,7 +101,7 @@ function View({ r }: { r: Review }) {
         </div>
         </div>
 
-        {isOwner && <button className="btn btn-ghost" style={{ marginTop: 24, color: "#B42318" }} disabled={busy !== ""} onClick={del}>Delete everything Phron stores about me</button>}
+        {isOwner && <button className="btn btn-ghost" style={{ marginTop: 24, color: "var(--bad-ink)" }} disabled={busy !== ""} onClick={del}>Delete everything Phron stores about me</button>}
         <Credit show={["data"]} />
         <Disclaimer />
       </main>

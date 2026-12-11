@@ -28,6 +28,8 @@ const RULE_LABEL: Record<string, string> = {
   minTokenAgeDays: "Skip tokens younger than your age limit",
   maxTop10Pct: "Top-10 holder share within your limit",
   maxExitCostPct: "Selling a whole position within your exit-cost limit",
+  maxSwapsPerWeek: "Swaps in a week within your cap",
+  maxTradeUsd: "No single swap above your size cap",
 };
 
 export async function runDaily(log = console.log) {

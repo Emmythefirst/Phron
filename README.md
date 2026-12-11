@@ -24,6 +24,12 @@ Built for the **CoinGecko x Superteam "Long Tail" hackathon**, Consumer Apps tra
 - **Options, not advice.** For a rule breach Phron shows trim, sell half and sell all, each with the quote, the exit cost and which rules would change. If you choose one, the server builds an unsigned Jupiter swap, simulates it, and your own wallet approves it. Leaving it as it is is always an option.
 - **Plain-words summary.** Claude Haiku rewrites the already-calculated numbers into a few sentences. The text is rejected and replaced by a deterministic template if it contains any number that is not in the verified facts, or advice words such as "should", "safe" or "recommend".
 - **Email.** A weekly review and at most one rule-break alert a day, through Resend.
+- **Habit rules.** Two optional rules that look at what you do, not what you hold: a cap on swaps in any seven days and a cap on the size of a single swap. They add a fourth ring, *Habits*. Days whose window reaches back past the history Phron has stay unknown.
+- **Your history, not just today.** A scrubber and calendar let you look back over eight weeks, tap any day to see how each rule did, and play the weeks back. Insights turns the history into a weekly reflection, a weekday pattern and your strongest and weakest rule, all plain arithmetic with no AI guesswork.
+- **Rule library and shareable rule sets.** Add any rule from the library, and copy a link to your rules. Whoever opens it sees exactly what it contains and chooses whether to use it; every value is validated, and a set is only numbers, never a wallet.
+- **A shareable week.** One image of your rule-days and rings, with no balances and no address.
+- **Charts.** Paper value over time with an "if you sold it all today" marker, and a price chart for each token that is trading now. A token that has not traded for a week is valued at its last traded price and never charted.
+- **Light and dark.** Follows your device, or choose.
 
 ## How the CoinGecko API is used
 
@@ -116,7 +122,7 @@ Token logos load straight from CoinGecko's image servers, with no referrer sent,
 ## Known limits
 
 - Past-day exposure and exit-ready checks are unknown until Phron has saved daily snapshots, except token age. Those days stay grey.
-- "Worth now" uses CoinGecko's live price, while past weeks use each token's last daily close. For a token that stopped trading the two differ, and the weekly review says so.
+- A token that has not traded for over a week has no live market price, so Phron values it at the last price it traded at, today and in every past week, and says so in the review. Its value is a stale mark, not money you can take out.
 - Tokens with no price are excluded from totals and listed.
 - Exit cost is measured against CoinGecko's price using a Jupiter quote at the moment you look. It is an estimate and excludes network fees.
 - The swap flow builds and simulates a real transaction. Signing and sending is left to your wallet.

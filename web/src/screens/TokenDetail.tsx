@@ -1,5 +1,6 @@
 import { go } from "../router";
 import { Badge, Credit, Disclaimer, Gate, Token, Top } from "../components/ui";
+import { TokenChart } from "../components/TokenChart";
 import { exitFor, holdingOf } from "../copy";
 import { pct, usd } from "../format";
 import type { Holding, Review } from "../types";
@@ -69,6 +70,8 @@ function View({ r, mint }: { r: Review; mint: string }) {
           <div><div className="h2">{h.symbol ?? "Unknown token"}</div><div className="rs num">{usd(h.paperUsd)}, {pct(h.sharePct)} of your wallet</div></div>
         </div>
 
+        <TokenChart h={h} />
+
         {h.kind === "other" && (
           <>
             <h1 className="h1" style={{ marginTop: 24, fontSize: 24, lineHeight: "28px" }}>
@@ -93,8 +96,8 @@ function View({ r, mint }: { r: Review; mint: string }) {
                   return (
                     <div key={e.fraction} style={{ display: "flex", alignItems: "center", gap: 12, height: 36 }}>
                       <span className="num rt" style={{ flex: "none", minWidth: 52, fontWeight: 400 }}>{usd(dollars)}</span>
-                      <div className="track grow1"><div className="fill gr" style={{ width: `${w}%`, background: over ? "#111" : "#0070E0", animationDelay: "150ms" }} /></div>
-                      <span className="num rt" style={{ flex: "none", minWidth: 64, textAlign: "right", color: ok ? undefined : "#B42318" }}>{ok ? pct(e.costPct) : e.status === "no_route" ? "No route" : "n/a"}</span>
+                      <div className="track grow1"><div className="fill gr" style={{ width: `${w}%`, background: over ? "var(--kept)" : "var(--blue)", animationDelay: "150ms" }} /></div>
+                      <span className="num rt" style={{ flex: "none", minWidth: 64, textAlign: "right", color: ok ? undefined : "var(--bad-ink)" }}>{ok ? pct(e.costPct) : e.status === "no_route" ? "No route" : "n/a"}</span>
                     </div>
                   );
                 })}

@@ -6,14 +6,14 @@
  */
 import type { Exit, Holding, Review, TimelineEvent } from "../types";
 
-export type DataMode = "demo" | "worst" | "empty" | "one" | "many";
+export type DataMode = "demo" | "worst" | "empty" | "one" | "many" | "habits";
 export const MODES: { id: DataMode; label: string }[] = [
-  { id: "demo", label: "Demo" }, { id: "worst", label: "Worst case" }, { id: "empty", label: "Empty" }, { id: "one", label: "One" }, { id: "many", label: "200 tokens" },
+  { id: "demo", label: "Demo" }, { id: "worst", label: "Worst case" }, { id: "empty", label: "Empty" }, { id: "one", label: "One" }, { id: "many", label: "200 tokens" }, { id: "habits", label: "Habits" },
 ];
 
 export function currentMode(): DataMode {
   const m = new URLSearchParams(window.location.search).get("data");
-  return m === "worst" || m === "empty" || m === "one" || m === "many" ? m : "demo";
+  return m === "worst" || m === "empty" || m === "one" || m === "many" || m === "habits" ? m : "demo";
 }
 
 const okExit = (fraction: number, outUsdc: number, costPct: number): Exit => ({ status: "ok", fraction, outUsdc, costPct, priceImpactPct: costPct });
@@ -55,6 +55,24 @@ export function applyMode(r: Review, mode: DataMode): Review {
   if (mode === "demo") return r;
   const c: Review = structuredClone(r);
   const total = (hs: Holding[]) => hs.reduce((n, h) => n + h.paperUsd, 0);
+  if (mode === "habits") {
+    // switch both habit rules on, with a quiet history and two busy days at the end
+    const n = c.dayTs.length;
+    const swapDays = Array.from({ length: n }, (_, i) => (i < 6 ? "unknown" : i < n - 3 ? "ok" : "breach")) as ("ok" | "breach" | "unknown")[];
+    const tradeDays = Array.from({ length: n }, (_, i) => (i < n - 2 ? "ok" : "breach")) as ("ok" | "breach" | "unknown")[];
+    c.rules = { ...c.rules, maxSwapsPerWeek: 5, maxTradeUsd: 250 };
+    c.ruleHistories = [
+      ...c.ruleHistories,
+      { rule: "maxSwapsPerWeek", days: swapDays, breachDays: swapDays.filter((d) => d === "breach").length, evaluatedDays: swapDays.filter((d) => d !== "unknown").length },
+      { rule: "maxTradeUsd", days: tradeDays, breachDays: tradeDays.filter((d) => d === "breach").length, evaluatedDays: n },
+    ];
+    c.ruleSeries = {
+      ...(c.ruleSeries ?? {}),
+      maxSwapsPerWeek: Array.from({ length: n }, (_, i) => (i < 6 ? null : i < n - 3 ? (i % 4) : 6 + (i - (n - 3)) * 8)),
+      maxTradeUsd: Array.from({ length: n }, (_, i) => (i < n - 2 ? (i % 5) * 20 : 420 + (i - (n - 2)) * 300)),
+    };
+    return c;
+  }
   if (mode === "empty") {
     c.now = { totalUsd: 0, holdings: [], unpriced: [] };
     c.today = []; c.observations = []; c.events = []; c.dataNotes = []; c.weeks = [];

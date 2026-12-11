@@ -2,7 +2,12 @@ import { exitFor } from "./copy";
 import { RULE_RING } from "./format";
 import type { DayStatus, Review, Ring } from "./types";
 
-const RINGS: Ring[] = ["allocation", "exposure", "exitReady"];
+const CORE: Ring[] = ["allocation", "exposure", "exitReady"];
+
+/** The rings to draw and count: the three every wallet has, plus Habits only while a habit rule is on. */
+export function activeRings(r: Review): Ring[] {
+  return r.ruleHistories.some((h) => RULE_RING[h.rule] === "habits") ? [...CORE, "habits"] : CORE;
+}
 
 /**
  * The calendar day an entry describes. Each saved check is the state at a UTC midnight, which closes the day
@@ -25,7 +30,7 @@ export function windowTally(r: Review, end: number): { kept: number; known: numb
   const hi = Math.max(0, Math.min(end, r.dayTs.length - 1));
   const lo = Math.max(0, hi - 6);
   let kept = 0, known = 0;
-  for (const ring of RINGS) {
+  for (const ring of activeRings(r)) {
     for (let i = lo; i <= hi; i++) {
       const s = r.ruleHistories.filter((h) => RULE_RING[h.rule] === ring).map((h) => h.days[i]);
       if (s.length === 0) continue;

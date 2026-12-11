@@ -20,6 +20,19 @@ export function parseRules(input: unknown): Rules | null {
     else if (typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= (k === "minTokenAgeDays" ? 3650 : 100)) out[k] = v;
     else return null;
   }
+  // habit rules are optional: absent means off, so older clients that do not send them keep working
+  const swaps = o.maxSwapsPerWeek;
+  if (swaps === null) out.maxSwapsPerWeek = null;
+  else if (swaps !== undefined) {
+    if (typeof swaps === "number" && Number.isInteger(swaps) && swaps >= 0 && swaps <= 200) out.maxSwapsPerWeek = swaps;
+    else return null;
+  }
+  const trade = o.maxTradeUsd;
+  if (trade === null) out.maxTradeUsd = null;
+  else if (trade !== undefined) {
+    if (typeof trade === "number" && Number.isFinite(trade) && trade >= 0 && trade <= 10_000_000) out.maxTradeUsd = trade;
+    else return null;
+  }
   return out;
 }
 

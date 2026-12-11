@@ -1,14 +1,33 @@
 import { MINUS, RULE_RING, pct, usd } from "./format";
 import type { Holding, Review, Ring, RuleCheck, RuleKey } from "./types";
 
-export const RULE_LABEL: Record<RuleKey, { name: string; help: string; unit: "%" | "days" }> = {
+export type RuleUnit = "%" | "days" | "swaps" | "$";
+export const RULE_LABEL: Record<RuleKey, { name: string; help: string; unit: RuleUnit }> = {
   maxSingleTokenPct: { name: "Biggest single token", help: "Largest share of your wallet any one token may take", unit: "%" },
   minUsdcPct: { name: "USDC floor", help: "At least this much of your wallet stays in USDC", unit: "%" },
   minTokenAgeDays: { name: "Minimum token age", help: "How old a token's first pool must be, in days", unit: "days" },
   maxTop10Pct: { name: "Top-10 holders", help: "Most of a token's supply the top 10 wallets may own", unit: "%" },
   maxExitCostPct: { name: "Exit cost", help: "Most it may cost to sell a whole position", unit: "%" },
+  maxSwapsPerWeek: { name: "Swaps a week", help: "The most swaps you allow yourself in any seven days", unit: "swaps" },
+  maxTradeUsd: { name: "Biggest single trade", help: "The largest swap you allow yourself in a day", unit: "$" },
 };
-export const RULE_ORDER: RuleKey[] = ["maxSingleTokenPct", "minUsdcPct", "minTokenAgeDays", "maxTop10Pct", "maxExitCostPct"];
+export const CORE_RULES: RuleKey[] = ["maxSingleTokenPct", "minUsdcPct", "minTokenAgeDays", "maxTop10Pct", "maxExitCostPct"];
+export const HABIT_RULES: RuleKey[] = ["maxSwapsPerWeek", "maxTradeUsd"];
+export const RULE_ORDER: RuleKey[] = [...CORE_RULES, ...HABIT_RULES];
+
+/** "At least" rules fail when the value is too low; every other rule fails when it is too high. */
+export const isMinRule = (k: RuleKey) => k === "minUsdcPct" || k === "minTokenAgeDays";
+
+/** A value in a rule's own unit: 20%, 7 days, 5 swaps, $250. */
+export function fmtRule(k: RuleKey, v: number): string {
+  const u = RULE_LABEL[k].unit;
+  if (u === "%") return `${v < 10 && v % 1 ? v.toFixed(1) : Math.round(v)}%`;
+  if (u === "days") return `${Math.round(v)} ${Math.round(v) === 1 ? "day" : "days"}`;
+  if (u === "swaps") return `${Math.round(v)} ${Math.round(v) === 1 ? "swap" : "swaps"}`;
+  return usd(v);
+}
+/** "At most 20%", "At least 7 days", "At most 5 swaps". */
+export const limitText = (k: RuleKey, v: number) => `${isMinRule(k) ? "At least" : "At most"} ${fmtRule(k, v)}`;
 
 export function holdingOf(r: Review, mint?: string): Holding | undefined {
   return mint ? r.now.holdings.find((h) => h.token === mint) : undefined;
@@ -49,7 +68,7 @@ export function needsALook(r: Review): Look[] {
     }
     out.push({ key: `${c.rule}:${c.token ?? ""}`, title, sub, ring, token: c.token, tone: ring === "allocation" ? "bad" : "warn", to });
   }
-  const order: Record<Ring, number> = { allocation: 0, exitReady: 1, exposure: 2 };
+  const order: Record<Ring, number> = { allocation: 0, exitReady: 1, exposure: 2, habits: 3 };
   return out.sort((a, b) => order[a.ring] - order[b.ring]);
 }
 
@@ -76,7 +95,7 @@ export function eventText(r: Review, e: Review["events"][number]): { title: stri
   const h = holdingOf(r, e.token);
   const s = e.symbol ?? sym(h, "A token");
   const rule = e.rule ? RULE_LABEL[e.rule] : null;
-  const ringName = e.rule ? { allocation: "Allocation", exposure: "Exposure", exitReady: "Exit-ready" }[RULE_RING[e.rule]] : "";
+  const ringName = e.rule ? { allocation: "Allocation", exposure: "Exposure", exitReady: "Exit-ready", habits: "Habits" }[RULE_RING[e.rule]] : "";
   if (e.type === "swap") {
     const inUsd = e.values.inUsd ?? 0;
     return { title: `Swapped ${usd(inUsd)} of ${s} for ${e.symbolOut ?? "another token"}`, sub: "Trade found in your wallet history" };

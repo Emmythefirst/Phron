@@ -1,19 +1,26 @@
 import { useEffect, useMemo, useState } from "react";
 import { api } from "../api";
 import { Credit, Disclaimer, Gate, Top } from "../components/ui";
-import { RULE_LABEL, RULE_ORDER } from "../copy";
+import { CORE_RULES, HABIT_RULES, RULE_LABEL, RULE_ORDER, fmtRule, limitText, type RuleUnit } from "../copy";
 import { pct } from "../format";
 import { useStore } from "../store";
+import { Sheet } from "../components/Sheet";
+import { decodeRules, encodeRules } from "../ruleShare";
+import { go } from "../router";
 import type { Review, Rules, RuleKey } from "../types";
 
-export default function RulesScreen() {
-  return <Gate>{(r) => <View r={r} />}</Gate>;
+export default function RulesScreen({ shared }: { shared?: string }) {
+  return <Gate>{(r) => <View r={r} shared={shared} />}</Gate>;
 }
 
-const DEFAULTS: Rules = { maxSingleTokenPct: 20, minUsdcPct: 5, minTokenAgeDays: 7, maxTop10Pct: 50, maxExitCostPct: 5 };
-const same = (a: Rules, b: Rules) => RULE_ORDER.every((k) => a[k] === b[k]);
+const DEFAULTS: Record<RuleKey, number> = { maxSingleTokenPct: 20, minUsdcPct: 5, minTokenAgeDays: 7, maxTop10Pct: 50, maxExitCostPct: 5, maxSwapsPerWeek: 5, maxTradeUsd: 250 };
+/** Presets describe the five holding rules only. */
+const sameCore = (a: Rules, b: Rules) => CORE_RULES.every((k) => (a[k] ?? null) === (b[k] ?? null));
+const same = (a: Rules, b: Rules) => RULE_ORDER.every((k) => (a[k] ?? null) === (b[k] ?? null));
+const MAX: Record<RuleUnit, number> = { "%": 100, days: 3650, swaps: 200, $: 1_000_000 };
+const UNIT_LABEL: Record<RuleUnit, string> = { "%": "%", days: "days", swaps: "swaps", $: "USD" };
 
-function View({ r }: { r: Review }) {
+function View({ r, shared }: { r: Review; shared?: string }) {
   const { address, isOwner, ensureSession, reload, say, previewPreset } = useStore();
   const [presets, setPresets] = useState<Record<string, Rules> | null>(null);
   const [rules, setRules] = useState<Rules>(r.rules);
@@ -21,24 +28,49 @@ function View({ r }: { r: Review }) {
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const dirty = !same(rules, saved);
+  const [library, setLibrary] = useState(false);
+  const incoming = shared ? decodeRules(shared) : null;
+  const share = async () => {
+    const url = window.location.origin + window.location.pathname + "#/rules?set=" + encodeRules(rules);
+    try { await navigator.clipboard.writeText(url); say("Link copied. Anyone who opens it can try your rules."); } catch { say("Could not copy the link."); }
+  };
 
   useEffect(() => { api.presets().then(setPresets).catch(() => {}); }, []);
   useEffect(() => { setRules(r.rules); setSaved(r.rules); }, [r.rules]);
 
-  const active = useMemo(() => (presets ? Object.keys(presets).find((k) => same(presets[k], rules)) ?? "custom" : r.rulesPreset), [presets, rules, r.rulesPreset]);
+  const active = useMemo(() => (presets ? Object.keys(presets).find((k) => sameCore(presets[k], rules)) ?? "custom" : r.rulesPreset), [presets, rules, r.rulesPreset]);
 
   const pickPreset = (name: string) => {
     if (!presets?.[name]) return;
-    setRules(presets[name]);
+    // a preset sets the five holding rules; the habit rules you chose stay as they are
+    setRules({ ...presets[name], maxSwapsPerWeek: rules.maxSwapsPerWeek ?? null, maxTradeUsd: rules.maxTradeUsd ?? null });
     if (!isOwner) previewPreset(name); // look around without signing in
   };
   const set = (k: RuleKey, v: number | null) => setRules((p) => ({ ...p, [k]: v }));
+  const row = (k: RuleKey) => {
+    const meta = RULE_LABEL[k];
+    const v = rules[k] ?? null;
+    const on = v != null;
+    const max = MAX[meta.unit];
+    return (
+      <div key={k} className="row" style={{ minHeight: 62 }}>
+        <a className="grow1 rule-link" href={`#/rules/${k}`}><div className="rt">{meta.name}</div><div className="rs">{meta.help}. See its history</div></a>
+        <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+          <input className="rowinput" type="number" inputMode="decimal" min={0} max={max} value={on ? v : ""} disabled={!on} aria-label={`${meta.name} limit in ${UNIT_LABEL[meta.unit]}`}
+            onChange={(e) => { const n = Number(e.target.value); if (e.target.value !== "" && Number.isFinite(n)) set(k, Math.max(0, Math.min(max, meta.unit === "swaps" ? Math.round(n) : n))); }} />
+          <span className="rs" style={{ width: 36 }}>{UNIT_LABEL[meta.unit]}</span>
+        </div>
+        <button className={on ? "sw on" : "sw"} role="switch" aria-checked={on} aria-label={`${meta.name} on or off`} onClick={() => set(k, on ? null : DEFAULTS[k])} />
+      </div>
+    );
+  };
 
   const save = async () => {
     setSaving(true); setErr(null);
     try {
       const s = await ensureSession();
-      const preset = presets && Object.keys(presets).find((k) => same(presets[k], rules));
+      const habitsOn = rules.maxSwapsPerWeek != null || rules.maxTradeUsd != null;
+      const preset = !habitsOn && presets && Object.keys(presets).find((k) => sameCore(presets[k], rules));
       await api.setRules(address!, s.token, preset ? { preset } : { params: rules });
       previewPreset(null);
       setSaved(rules);
@@ -65,24 +97,40 @@ function View({ r }: { r: Review }) {
         </div>
         {active === "custom" && <p className="cap" style={{ margin: "8px 0 0" }}>Custom: you changed at least one limit.</p>}
 
-        <div className="panel" style={{ marginTop: 16 }}>
-          {RULE_ORDER.map((k) => {
-            const meta = RULE_LABEL[k];
-            const v = rules[k];
-            const on = v != null;
-            return (
-              <div key={k} className="row" style={{ minHeight: 62 }}>
-                <a className="grow1 rule-link" href={`#/rules/${k}`}><div className="rt">{meta.name}</div><div className="rs">{meta.help}. See its history</div></a>
-                <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
-                  <input className="rowinput" type="number" inputMode="decimal" min={0} max={meta.unit === "%" ? 100 : 3650} value={on ? v : ""} disabled={!on} aria-label={`${meta.name} limit in ${meta.unit}`}
-                    onChange={(e) => { const n = Number(e.target.value); if (e.target.value !== "" && Number.isFinite(n)) set(k, Math.max(0, Math.min(meta.unit === "%" ? 100 : 3650, n))); }} />
-                  <span className="rs" style={{ width: 28 }}>{meta.unit}</span>
-                </div>
-                <button className={on ? "sw on" : "sw"} role="switch" aria-checked={on} aria-label={`${meta.name} on or off`} onClick={() => set(k, on ? null : DEFAULTS[k])} />
-              </div>
-            );
-          })}
+        <div className="rulebar">
+          <button className="btn btn-secondary btn-sm auto" onClick={() => setLibrary(true)} aria-haspopup="dialog">Add a rule</button>
+          <button className="btn btn-ghost btn-sm auto" onClick={share}>Copy a link to my rules</button>
         </div>
+
+        {shared && (
+          <section className="card sharedbox" aria-live="polite">
+            {incoming ? (
+              <>
+                <div className="rt">Someone shared these rules with you</div>
+                <div className="sharedlist">
+                  {RULE_ORDER.filter((k) => incoming[k] != null).map((k) => <div key={k} className="rs">{RULE_LABEL[k].name}: {limitText(k, incoming[k] as number).toLowerCase()}</div>)}
+                </div>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 12 }}>
+                  <button className="btn btn-primary btn-sm auto" onClick={() => { setRules(incoming); go("/rules"); say("Loaded. Save them to keep them."); }}>Use these rules</button>
+                  <button className="btn btn-ghost btn-sm auto" onClick={() => go("/rules")}>Not now</button>
+                </div>
+                <p className="cap" style={{ margin: "10px 0 0" }}>Nothing changes until you save. A shared set is only numbers, never a wallet.</p>
+              </>
+            ) : (
+              <>
+                <div className="rt">That link is not a valid rule set.</div>
+                <button className="btn btn-ghost btn-sm auto" style={{ marginTop: 8 }} onClick={() => go("/rules")}>Dismiss</button>
+              </>
+            )}
+          </section>
+        )}
+
+        <h2 className="sec" style={{ margin: "20px 0 8px" }}>What you hold</h2>
+        <div className="panel">{CORE_RULES.map(row)}</div>
+
+        <h2 className="sec" style={{ margin: "24px 0 4px" }}>How you trade</h2>
+        <p className="cap" style={{ margin: "0 0 8px" }}>Habit rules look at what you do, not what you hold. They are off until you switch one on, and they add a fourth ring to Home.</p>
+        <div className="panel">{HABIT_RULES.map(row)}</div>
         </div>
         <div className="col-r-rules">
         {sug && sug.candidates.length > 0 && single != null && (
@@ -111,6 +159,24 @@ function View({ r }: { r: Review }) {
         </div>
         <Credit show={["data"]} />
         <Disclaimer />
+        <Sheet open={library} onClose={() => setLibrary(false)} title="Rule library">
+          <p className="cap" style={{ margin: "0 0 12px" }}>Every rule Phron can count. Add one and it starts counting from the history it already has.</p>
+          <div className="panel">
+            {RULE_ORDER.map((k) => {
+              const on = (rules[k] ?? null) != null;
+              return (
+                <button key={k} className="row rowbtn" style={{ minHeight: 72 }} onClick={() => { if (!on) set(k, DEFAULTS[k]); setLibrary(false); }}>
+                  <div className="grow1">
+                    <div className="rt">{RULE_LABEL[k].name}</div>
+                    <div className="rs">{RULE_LABEL[k].help}</div>
+                    <div className="rs">Starts at {limitText(k, DEFAULTS[k]).toLowerCase()}</div>
+                  </div>
+                  <span className={on ? "badge b-ok" : "badge b-info"}>{on ? "On" : "Add"}</span>
+                </button>
+              );
+            })}
+          </div>
+        </Sheet>
       </main>
     </>
   );

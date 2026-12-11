@@ -3,11 +3,11 @@ import { Badge, Chevron, CountUp, Credit, Disclaimer, Gate, Legend, Rings, Top, 
 import { RULE_LABEL, RULE_ORDER, focusToken, nameList, needsALook } from "../copy";
 import { RING_COLOR, RING_NAME, ago, dateLabel, usd, weekday } from "../format";
 import { Scrubber } from "../components/Scrubber";
-import { dayLabelTs } from "../metrics";
-import { DayRules, StatTiles, WeekStrip } from "../components/HomeParts";
+import { activeRings, dayLabelTs } from "../metrics";
+import { DayRules, RingDetail, StatTiles, WeekStrip } from "../components/HomeParts";
+import { Sheet } from "../components/Sheet";
 import type { Review, Ring } from "../types";
 
-const RINGS: Ring[] = ["allocation", "exposure", "exitReady"];
 
 export default function Home() {
   return <Gate wide>{(r) => <View r={r} />}</Gate>;
@@ -15,6 +15,8 @@ export default function Home() {
 
 function View({ r }: { r: Review }) {
   const [hot, setHot] = useState<Ring | null>(null);
+  const [ringKind, setRingKind] = useState<Ring>("allocation");
+  const [ringOpen, setRingOpen] = useState(false);
   const latest = r.dayTs.length - 1;
   const [end, setEnd] = useState(latest);
   const [playing, setPlaying] = useState(false);
@@ -22,6 +24,7 @@ function View({ r }: { r: Review }) {
   const sel = selDay ?? end;
   const showDay = selDay != null || end !== latest;
   const isNow = end === latest;
+  const rings = activeRings(r);
   const days = ringDays(r, end);
   const ts = lastSevenTs(r, end);
   useEffect(() => {
@@ -35,9 +38,9 @@ function View({ r }: { r: Review }) {
   const play = () => { if (!playing && end >= latest) setEnd(Math.min(6, latest)); setPlaying((p) => !p); };
   const looks = needsALook(r);
   const focus = focusToken(r);
-  const known = RINGS.reduce((n, k) => n + days[k].filter((d) => d !== "unknown").length, 0);
-  const kept = RINGS.reduce((n, k) => n + days[k].filter((d) => d === "ok").length, 0);
-  const unknown = RINGS.reduce((n, k) => n + days[k].filter((d) => d === "unknown").length, 0);
+  const known = rings.reduce((n, k) => n + days[k].filter((d) => d !== "unknown").length, 0);
+  const kept = rings.reduce((n, k) => n + days[k].filter((d) => d === "ok").length, 0);
+  const unknown = rings.reduce((n, k) => n + days[k].filter((d) => d === "unknown").length, 0);
   const slipped = known - kept;
   const notes = r.observations.filter((o) => o.kind === "stale_price" || o.kind === "no_route");
   const noData = r.now.holdings.length === 0 && r.now.unpriced.length === 0;
@@ -83,17 +86,17 @@ function View({ r }: { r: Review }) {
           <div className="ringrow">
             <Rings days={days} labelTs={ts} size={168} hot={hot} />
             <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 14 }}>
-              {RINGS.map((k) => {
+              {rings.map((k) => {
                 const kk = days[k].filter((d) => d === "ok").length;
                 const kn = days[k].filter((d) => d !== "unknown").length;
                 return (
-                  <div key={k} className="legrow" style={{ display: "flex", gap: 10 }} onPointerEnter={() => setHot(k)} onPointerLeave={() => setHot(null)} onFocus={() => setHot(k)} onBlur={() => setHot(null)} tabIndex={0}>
+                  <button key={k} type="button" className="legrow legbtn" aria-haspopup="dialog" onClick={() => { setRingKind(k); setRingOpen(true); }} onPointerEnter={() => setHot(k)} onPointerLeave={() => setHot(null)} onFocus={() => setHot(k)} onBlur={() => setHot(null)}>
                     <span style={{ flex: "none", width: 8, height: 8, marginTop: 6, borderRadius: "50%", background: RING_COLOR[k] }} />
                     <div>
                       <div className="rt">{RING_NAME[k]}</div>
                       <div className="rs num">{kn === 0 ? "No data yet" : `${kk} of ${kn} ${kn === 1 ? "day" : "days"}`}</div>
                     </div>
-                  </div>
+                  </button>
                 );
               })}
             </div>
@@ -159,6 +162,9 @@ function View({ r }: { r: Review }) {
         </div>
         <Credit show={["data", "quotes"]} note="Balances, prices and holder data." />
         <Disclaimer />
+        <Sheet open={ringOpen} onClose={() => setRingOpen(false)} title={RING_NAME[ringKind]}>
+          <RingDetail r={r} ring={ringKind} end={end} />
+        </Sheet>
       </main>
     </>
   );

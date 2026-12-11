@@ -1,6 +1,6 @@
-import { Snapshot, USDC_MINT, kindOf, normMint } from "./types.ts";
+import { Snapshot, Swap, USDC_MINT, kindOf, normMint } from "./types.ts";
 
-export type Ring = "allocation" | "exposure" | "exitReady";
+export type Ring = "allocation" | "exposure" | "exitReady" | "habits";
 
 /** null = rule off */
 export interface Rules {
@@ -9,6 +9,10 @@ export interface Rules {
   minTokenAgeDays: number | null; // exposure
   maxTop10Pct: number | null; // exposure
   maxExitCostPct: number | null; // exit-ready
+  /** habits (optional: absent or null = off). At most this many swaps in any 7 days. */
+  maxSwapsPerWeek?: number | null;
+  /** habits (optional: absent or null = off). No single swap larger than this many dollars in a day. */
+  maxTradeUsd?: number | null;
 }
 
 export const PRESETS: Record<"careful" | "balanced" | "bold", Rules> = {
@@ -84,6 +88,45 @@ export function evaluateDay(snap: Snapshot, rules: Rules, facts: Record<string, 
   return out;
 }
 
+const DAY_S = 86400;
+
+/**
+ * Habit rules look at what you did, not what you hold. They are evaluated from the swap history for the moment `endTs`
+ * (a saved midnight check, or now). A window that starts before the history we have is unknown, never a guess.
+ *  - maxSwapsPerWeek: swaps in the 7 days up to endTs.
+ *  - maxTradeUsd: the largest single swap in the 24 hours up to endTs. A quiet day keeps the rule.
+ */
+export function evaluateHabits(swaps: Swap[], rules: Rules, endTs: number, historyStart: number): RuleCheck[] {
+  const out: RuleCheck[] = [];
+  if (rules.maxSwapsPerWeek != null) {
+    const limit = rules.maxSwapsPerWeek;
+    const from = endTs - 7 * DAY_S;
+    if (from < historyStart) out.push({ rule: "maxSwapsPerWeek", ring: "habits", status: "unknown", value: null, limit });
+    else {
+      const n = swaps.filter((s) => s.ts > from && s.ts <= endTs).length;
+      out.push({ rule: "maxSwapsPerWeek", ring: "habits", status: n > limit ? "breach" : "ok", value: n, limit });
+    }
+  }
+  if (rules.maxTradeUsd != null) {
+    const limit = rules.maxTradeUsd;
+    const from = endTs - DAY_S;
+    if (from < historyStart) out.push({ rule: "maxTradeUsd", ring: "habits", status: "unknown", value: null, limit });
+    else {
+      const day = swaps.filter((s) => s.ts > from && s.ts <= endTs);
+      if (day.length === 0) out.push({ rule: "maxTradeUsd", ring: "habits", status: "ok", value: 0, limit });
+      else {
+        const sizes = day.map((s) => s.inUsd ?? s.outUsd).filter((n): n is number => n != null);
+        if (sizes.length === 0) out.push({ rule: "maxTradeUsd", ring: "habits", status: "unknown", value: null, limit });
+        else {
+          const big = Math.max(...sizes);
+          out.push({ rule: "maxTradeUsd", ring: "habits", status: big > limit ? "breach" : "ok", value: big, limit });
+        }
+      }
+    }
+  }
+  return out;
+}
+
 export interface RingSummary {
   keptDays: number;
   totalDays: number;
@@ -95,21 +138,24 @@ export interface RingSummary {
  * A ring-day is kept unless some check in that ring breached. A ring-day with no
  * evaluable check at all counts as unknown, not kept and not broken.
  */
-export function summariseRings(days: RuleCheck[][]): { rings: Record<Ring, RingSummary>; kept: number; total: number } {
-  const rings: Record<Ring, RingSummary> = {
+export function summariseRings(days: RuleCheck[][]): { rings: Partial<Record<Ring, RingSummary>> & Record<"allocation" | "exposure" | "exitReady", RingSummary>; kept: number; total: number } {
+  const rings: Partial<Record<Ring, RingSummary>> & Record<"allocation" | "exposure" | "exitReady", RingSummary> = {
     allocation: { keptDays: 0, totalDays: days.length, unknownDays: 0 },
     exposure: { keptDays: 0, totalDays: days.length, unknownDays: 0 },
     exitReady: { keptDays: 0, totalDays: days.length, unknownDays: 0 },
   };
+  // the Habits ring exists only while a habit rule is switched on
+  if (days.some((d) => d.some((c) => c.ring === "habits"))) rings.habits = { keptDays: 0, totalDays: days.length, unknownDays: 0 };
   for (const day of days) {
     for (const ring of Object.keys(rings) as Ring[]) {
+      const sum = rings[ring]!;
       const cs = day.filter((c) => c.ring === ring);
       if (cs.some((c) => c.status === "breach")) continue;
-      if (cs.length === 0 || cs.every((c) => c.status === "unknown")) rings[ring].unknownDays++;
-      else rings[ring].keptDays++;
+      if (cs.length === 0 || cs.every((c) => c.status === "unknown")) sum.unknownDays++;
+      else sum.keptDays++;
     }
   }
-  const kept = Object.values(rings).reduce((s, r) => s + r.keptDays, 0);
-  const total = Object.values(rings).reduce((s, r) => s + r.totalDays, 0);
+  const kept = Object.values(rings).reduce((s, r) => s + r!.keptDays, 0);
+  const total = Object.values(rings).reduce((s, r) => s + r!.totalDays, 0);
   return { rings, kept, total };
 }

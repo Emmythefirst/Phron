@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { go, type Route } from "../router";
 import { useStore } from "../store";
+import { activeRings } from "../metrics";
 import { RING_COLOR, RING_NAME, RULE_RING, ago, initial, safeLogo, short, tint, weekday } from "../format";
 import type { Attribution, DayStatus, Review, Ring } from "../types";
 
@@ -25,7 +26,7 @@ export const Icon = {
 };
 
 export const Logo = ({ size = 22 }: { size?: number }) => (
-  <svg width={size} height={size} viewBox="0 0 22 22" aria-hidden="true"><rect width="22" height="22" rx="6" fill="#111111" /><path d="M8 16V6.5h3.2a2.9 2.9 0 0 1 0 5.8H8" fill="none" stroke="#fff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+  <svg width={size} height={size} viewBox="0 0 22 22" aria-hidden="true"><rect width="22" height="22" rx="6" style={{ fill: "var(--kept)" }} /><path d="M8 16V6.5h3.2a2.9 2.9 0 0 1 0 5.8H8" fill="none" style={{ stroke: "var(--on-kept)" }} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
 );
 
 /* ---------- chrome ---------- */
@@ -216,12 +217,12 @@ export function Spark({ values, w = 72, h = 24 }: { values: number[]; w?: number
   const pts = values.map((v, i) => [pad + (i / (values.length - 1)) * (w - pad * 2), pad + (1 - (v - min) / span) * (h - pad * 2)]);
   const first = values[0], last = values[values.length - 1];
   const change = ((last - first) / first) * 100;
-  const color = change >= 0 ? "#0E7A2F" : "#B42318";
+  const color = change >= 0 ? "var(--ok-ink)" : "var(--bad-ink)";
   const [lx, ly] = pts[pts.length - 1];
   return (
     <svg className="spark" width={w} height={h} viewBox={`0 0 ${w} ${h}`} role="img" aria-label={`Price over the last ${values.length} days: ${change >= 0 ? "up" : "down"} ${Math.abs(change).toFixed(change > -10 && change < 10 ? 1 : 0)}%`}>
-      <polyline points={pts.map((p) => p.map((n) => n.toFixed(1)).join(",")).join(" ")} fill="none" stroke={color} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-      <circle cx={lx} cy={ly} r="2.2" fill={color} />
+      <polyline points={pts.map((p) => p.map((n) => n.toFixed(1)).join(",")).join(" ")} fill="none" style={{ stroke: color }} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx={lx} cy={ly} r="2.2" style={{ fill: color }} />
     </svg>
   );
 }
@@ -298,11 +299,12 @@ export type RingDays = Record<Ring, DayStatus[]>;
 
 /** Last seven days per ring: breach if any rule of that ring broke, ok if any was checked, otherwise unknown. */
 export function ringDays(r: Review, end: number = r.dayTs.length - 1): RingDays {
-  const out: RingDays = { allocation: [], exposure: [], exitReady: [] };
+  const out: RingDays = { allocation: [], exposure: [], exitReady: [], habits: [] };
+  const active = activeRings(r);
   const hi = Math.max(0, Math.min(end, r.dayTs.length - 1));
   const cnt = Math.min(7, hi + 1);
   const idx = Array.from({ length: cnt }, (_, k) => hi - cnt + 1 + k);
-  (Object.keys(out) as Ring[]).forEach((ring) => {
+  active.forEach((ring) => {
     out[ring] = idx.map((i) => {
       const s = r.ruleHistories.filter((h) => RULE_RING[h.rule] === ring).map((h) => h.days[i]);
       if (s.includes("breach")) return "breach";
@@ -319,12 +321,13 @@ export function lastSevenTs(r: Review, end: number = r.dayTs.length - 1): number
   return r.dayTs.slice(lo, end + 1).map((t, k) => (lo + k >= last ? t : t - 86400));
 }
 
-const BROKEN = "#FFD3CE";
-const UNKNOWN = "#E4E4E7";
+const BROKEN = "var(--breach)";
+const UNKNOWN = "var(--unknown)";
 
 export function Rings({ days, labelTs, size = 148, hot }: { days: RingDays; labelTs: number[]; size?: number; hot?: Ring | null }) {
   const order: { ring: Ring; r: number }[] = [
     { ring: "allocation", r: 62 }, { ring: "exposure", r: 48 }, { ring: "exitReady", r: 34 },
+    ...(days.habits.length > 0 ? [{ ring: "habits" as Ring, r: 20 }] : []),
   ];
   const label = order.map(({ ring }) => {
     const d = days[ring];
@@ -333,16 +336,15 @@ export function Rings({ days, labelTs, size = 148, hot }: { days: RingDays; labe
     return `${RING_NAME[ring]} kept ${kept} of ${known || d.length} days${known < d.length ? `, ${d.length - known} without data` : ""}`;
   }).join(". ");
   return (
-    <svg className="ringsvg" width={size} height={size} viewBox="0 0 148 148" role="img" aria-label={`Three rings, one segment per day, ${labelTs.length ? weekday(labelTs[0]) + " to " + weekday(labelTs[labelTs.length - 1]) : "last 7 days"}. ${label}.`} style={{ flex: "none" }}>
+    <svg className="ringsvg" width={size} height={size} viewBox="0 0 148 148" role="img" aria-label={`${order.length === 4 ? "Four" : "Three"} rings, one segment per day, ${labelTs.length ? weekday(labelTs[0]) + " to " + weekday(labelTs[labelTs.length - 1]) : "last 7 days"}. ${label}.`} style={{ flex: "none" }}>
       {order.map(({ ring, r }, ri) =>
         days[ring].map((s, i) => (
           <circle
             key={ring + i}
             className="ringseg"
-            style={{ opacity: hot && hot !== ring ? 0.18 : 1 }}
+            style={{ opacity: hot && hot !== ring ? 0.18 : 1, stroke: s === "ok" ? RING_COLOR[ring] : s === "breach" ? BROKEN : UNKNOWN }}
             cx="74" cy="74" r={r} fill="none" pathLength="70"
             strokeDashoffset={-10 * i} transform="rotate(-90 74 74)"
-            stroke={s === "ok" ? RING_COLOR[ring] : s === "breach" ? BROKEN : UNKNOWN}
             strokeWidth={s === "unknown" ? 3 : 9}
             strokeDasharray="8.6 61.4"
           />
@@ -365,9 +367,9 @@ export function Cells({ days, size = 16, label }: { days: DayStatus[]; size?: nu
 export function Legend() {
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 16, marginTop: 14, paddingTop: 12, borderTop: "1px solid var(--line)" }}>
-      <span className="cap" style={{ display: "flex", alignItems: "center", gap: 6 }}><span className="mark" style={{ background: "#111" }} />Kept</span>
+      <span className="cap" style={{ display: "flex", alignItems: "center", gap: 6 }}><span className="mark" style={{ background: "var(--kept)" }} />Kept</span>
       <span className="cap" style={{ display: "flex", alignItems: "center", gap: 6 }}><span className="mark" style={{ background: BROKEN }} />Broken</span>
-      <span className="cap" style={{ display: "flex", alignItems: "center", gap: 6 }}><span style={{ width: 10, height: 3, borderRadius: 2, background: "#C4C4C8" }} />No data yet</span>
+      <span className="cap" style={{ display: "flex", alignItems: "center", gap: 6 }}><span style={{ width: 10, height: 3, borderRadius: 2, background: "var(--line2)" }} />No data yet</span>
     </div>
   );
 }

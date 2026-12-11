@@ -37,14 +37,18 @@ export function ago(iso: string): string {
   return `${Math.round(s / 86400)} d ago`;
 }
 
-export const RING_NAME: Record<Ring, string> = { allocation: "Allocation", exposure: "Exposure", exitReady: "Exit-ready" };
-export const RING_COLOR: Record<Ring, string> = { allocation: "#0070E0", exposure: "#111111", exitReady: "#86B9F2" };
+export const RING_NAME: Record<Ring, string> = { allocation: "Allocation", exposure: "Exposure", exitReady: "Exit-ready", habits: "Habits" };
+export const RING_COLOR: Record<Ring, string> = { allocation: "var(--blue)", exposure: "var(--kept)", exitReady: "#86B9F2", habits: "#0F766E" };
+/** The same colours as literal values, for the canvas, which cannot read CSS variables. */
+export const RING_HEX: Record<Ring, string> = { allocation: "#0070E0", exposure: "#111111", exitReady: "#86B9F2", habits: "#0F766E" };
 export const RULE_RING: Record<RuleKey, Ring> = {
   maxSingleTokenPct: "allocation",
   minUsdcPct: "allocation",
   minTokenAgeDays: "exposure",
   maxTop10Pct: "exposure",
   maxExitCostPct: "exitReady",
+  maxSwapsPerWeek: "habits",
+  maxTradeUsd: "habits",
 };
 
 const TOKEN_TINTS: [string, string][] = [
@@ -76,4 +80,13 @@ export function safeLogo(u: string | null | undefined): string | null {
   } catch {
     return null;
   }
+}
+
+/** A token price: $182.40, $0.0731, $0.00001234. Meme-coin prices need their leading zeros and four significant digits. */
+export function price(n: number | null | undefined): string {
+  if (n == null || !Number.isFinite(n) || n <= 0) return "n/a";
+  if (n >= 100) return "$" + n.toLocaleString("en-US", { maximumFractionDigits: 2, minimumFractionDigits: 2 });
+  if (n >= 1) return "$" + n.toFixed(2);
+  const lead = Math.floor(-Math.log10(n));
+  return "$" + n.toFixed(Math.min(12, lead + 4));
 }

@@ -1,7 +1,12 @@
-export type Ring = "allocation" | "exposure" | "exitReady";
+export type Ring = "allocation" | "exposure" | "exitReady" | "habits";
+/** The three rings every wallet has. Habits is a fourth, shown only while a habit rule is on. */
+export type CoreRing = Exclude<Ring, "habits">;
 export type DayStatus = "ok" | "breach" | "unknown";
-export type RuleKey = "maxSingleTokenPct" | "minUsdcPct" | "minTokenAgeDays" | "maxTop10Pct" | "maxExitCostPct";
-export type Rules = Record<RuleKey, number | null>;
+export type CoreRuleKey = "maxSingleTokenPct" | "minUsdcPct" | "minTokenAgeDays" | "maxTop10Pct" | "maxExitCostPct";
+export type HabitRuleKey = "maxSwapsPerWeek" | "maxTradeUsd";
+export type RuleKey = CoreRuleKey | HabitRuleKey;
+/** Habit rules are optional: absent or null means off. */
+export type Rules = Record<CoreRuleKey, number | null> & Partial<Record<HabitRuleKey, number | null>>;
 
 export type Exit =
   | { status: "ok"; fraction: number; outUsdc: number; costPct: number; priceImpactPct: number }
@@ -30,6 +35,8 @@ export interface Holding {
   imageUrl?: string | null;
   /** last 14 daily closes, null when stale or flat */
   spark?: number[] | null;
+  /** daily closes for about 60 days, oldest first; null when stale or flat */
+  prices?: { ts: number; price: number }[] | null;
 }
 
 export interface RuleCheck {
@@ -102,7 +109,7 @@ export interface Review {
     holdings: Holding[];
     unpriced: { token: string; symbol: string | null; balance: number; imageUrl?: string | null }[];
   };
-  rings: { rings: Record<Ring, { keptDays: number; totalDays: number; unknownDays: number }>; kept: number; total: number };
+  rings: { rings: Record<CoreRing, { keptDays: number; totalDays: number; unknownDays: number }> & { habits?: { keptDays: number; totalDays: number; unknownDays: number } }; kept: number; total: number };
   today: RuleCheck[];
   observations: Observation[];
   weeks: Week[];

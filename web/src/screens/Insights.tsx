@@ -2,6 +2,10 @@ import { useState } from "react";
 import { Badge, Credit, Disclaimer, Gate, Spark, Top } from "../components/ui";
 import { DayRules } from "../components/HomeParts";
 import { Heatmap } from "../components/Heatmap";
+import { Sheet } from "../components/Sheet";
+import { useMedia } from "../hooks";
+import { useStore } from "../store";
+import { shareWeek } from "../shareCard";
 import { RULE_LABEL, eventText } from "../copy";
 import { dateLabel, pct, usd, weekday } from "../format";
 import { anchorAndWeakest, dayLabelTs, reflection, ruleRates, weekdayPattern, weeklyTrend } from "../metrics";
@@ -26,6 +30,16 @@ function groupByDay(events: TimelineEvent[]) {
 
 function View({ r }: { r: Review }) {
   const [sel, setSel] = useState<number | null>(null);
+  const wide = useMedia("(min-width: 900px)");
+  const { say } = useStore();
+  const [sharing, setSharing] = useState(false);
+  const share = async () => {
+    setSharing(true);
+    try { const how = await shareWeek(r); if (how === "downloaded") say("Saved as an image. It shows your rule-days, never balances or your address."); }
+    catch { say("Could not make the image. Try again."); }
+    finally { setSharing(false); }
+  };
+  const dayTitle = (i: number) => (i === r.dayTs.length - 1 ? "Today" : `${weekday(dayLabelTs(r, i))}, ${dateLabel(dayLabelTs(r, i))}`);
   const [more, setMore] = useState(false);
   const [openDays, setOpenDays] = useState<Set<string>>(new Set());
   const toggleDay = (k: string) => setOpenDays((c) => { const n = new Set(c); if (n.has(k)) n.delete(k); else n.add(k); return n; });
@@ -50,6 +64,8 @@ function View({ r }: { r: Review }) {
               <div className="ilabel">Weekly reflection</div>
               <h2 className="ititle">{refl.title}</h2>
               <p className="ibody">{refl.body}</p>
+              <button className="btn btn-secondary btn-sm auto" style={{ marginTop: 14 }} onClick={share} disabled={sharing} aria-busy={sharing}>{sharing ? "Making the image" : "Share my week"}</button>
+              <p className="cap" style={{ margin: "6px 0 0" }}>An image of your rule-days and rings. No balances, no address.</p>
               {trendVals.length >= 3 && (
                 <div className="itrend">
                   <Spark values={trendVals} w={260} h={44} />
@@ -100,7 +116,7 @@ function View({ r }: { r: Review }) {
                   {rates.map((x) => (
                     <a key={x.rule} className="rb" href={`#/rules/${x.rule}`}>
                       <span className="rs">{RULE_LABEL[x.rule].name}</span>
-                      <div className="track"><div className="fill gr" style={{ width: `${x.pct ?? 0}%`, background: "#111" }} /></div>
+                      <div className="track"><div className="fill gr" style={{ width: `${x.pct ?? 0}%`, background: "var(--kept)" }} /></div>
                       <span className="num rs">{x.pct == null ? "Too early" : pct(x.pct, 0)}</span>
                     </a>
                   ))}
@@ -113,13 +129,13 @@ function View({ r }: { r: Review }) {
             <section className="card in insight" style={{ ["--i" as string]: 2 }}>
               <div className="ilabel">Every day</div>
               <Heatmap r={r} sel={sel} onPick={(i) => setSel((c) => (c === i ? null : i))} />
-              {sel != null && (
+              {wide && sel != null && (
                 <div style={{ marginTop: 16 }}>
-                  <div className="rt" style={{ marginBottom: 8 }}>{sel === r.dayTs.length - 1 ? "Today" : `${weekday(dayLabelTs(r, sel))}, ${dateLabel(dayLabelTs(r, sel))}`}</div>
+                  <div className="rt" style={{ marginBottom: 8 }}>{dayTitle(sel)}</div>
                   <DayRules r={r} i={sel} />
                 </div>
               )}
-              {sel == null && <p className="cap" style={{ margin: "12px 0 0" }}>Tap a day to see how each rule did.</p>}
+              {(sel == null || !wide) && <p className="cap" style={{ margin: "12px 0 0" }}>Tap a day to see how each rule did.</p>}
             </section>
 
             {weeks.length > 0 && (
@@ -173,6 +189,11 @@ function View({ r }: { r: Review }) {
         </div>
         <Credit show={["data"]} note="Prices, balances and trade history." />
         <Disclaimer />
+        {!wide && (
+          <Sheet open={sel != null} onClose={() => setSel(null)} title={sel != null ? dayTitle(sel) : ""}>
+            {sel != null && <DayRules r={r} i={sel} />}
+          </Sheet>
+        )}
       </main>
     </>
   );

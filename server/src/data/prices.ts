@@ -94,3 +94,47 @@ export async function solSparkline(): Promise<number[] | null> {
   solCache = { at: Date.now(), v };
   return v;
 }
+
+/** The close of the latest candle at or before `nowTs`: the last price the token actually traded at. */
+export function lastClose(c: DailyCloses, nowTs: number): number | null {
+  return latestAtOrBefore(c, nowTs)?.price ?? null;
+}
+
+/** Tokens that have not traded for this many days are valued at their last traded price instead of a live mark. */
+export const STALE_AFTER_DAYS = 7;
+
+export interface PricePoint { ts: number; price: number }
+
+/** Up to `days` daily closes ending today, for a token price chart. null when the price is stale, thin or flat. */
+export function priceHistory(c: DailyCloses, nowTs: number, days = 60): PricePoint[] | null {
+  const stale = staleDays(c, nowTs);
+  if (stale == null || stale > STALE_AFTER_DAYS) return null;
+  const today = dayStart(nowTs);
+  const out: PricePoint[] = [];
+  for (let i = days - 1; i >= 0; i--) {
+    const ts = today - i * DAY;
+    const p = latestAtOrBefore(c, ts);
+    if (p && p.at >= today - (days + 5) * DAY) out.push({ ts, price: p.price });
+  }
+  if (out.length < 5 || new Set(out.map((x) => x.price)).size < 2) return null;
+  return out;
+}
+
+let solHistCache: { at: number; v: PricePoint[] | null } | null = null;
+
+/** SOL's daily prices for the last 60 days from CoinGecko's market chart. */
+export async function solHistory(): Promise<PricePoint[] | null> {
+  if (solHistCache && Date.now() - solHistCache.at < TTL) return solHistCache.v;
+  let v: PricePoint[] | null = null;
+  try {
+    const r = await cgGet("/coins/solana/market_chart", { vs_currency: "usd", days: 60, interval: "daily" });
+    const pts: PricePoint[] = (r.prices ?? [])
+      .map((p: [number, number]) => ({ ts: dayStart(Math.floor(Number(p[0]) / 1000)), price: Number(p[1]) }))
+      .filter((p: PricePoint) => Number.isFinite(p.price) && p.price > 0);
+    v = pts.length >= 5 && new Set(pts.map((x) => x.price)).size >= 2 ? pts.slice(-60) : null;
+  } catch {
+    v = null;
+  }
+  solHistCache = { at: Date.now(), v };
+  return v;
+}
