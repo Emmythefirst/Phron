@@ -30,20 +30,14 @@ function jump(id: string) {
   return (e: React.MouseEvent) => { e.preventDefault(); document.getElementById(id)?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }); };
 }
 
-const Check = () => (
-  <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m4.5 10.5 3.5 3.5 7.5-8" /></svg>
-);
-const Clock = () => (
-  <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="7" /><path d="M10 6v4l2.5 1.5" /></svg>
-);
 
-const MARQUEE: { icon: ReactNode; text: ReactNode }[] = [
-  { icon: Icon.eye(), text: "Read-only, no signing" },
-  { icon: <Check />, text: <>Balances, trades and holders: <a href={ATTR} target="_blank" rel="noopener noreferrer" style={{ textDecoration: "underline", textUnderlineOffset: 3, textDecorationColor: "var(--line2)" }}>Powered by CoinGecko API</a></> },
-  { icon: Icon.timeline(), text: "Rules checked every day" },
-  { icon: Icon.shield(), text: "Exit quotes from Jupiter" },
-  { icon: Icon.lock(), text: "Your keys stay in your wallet" },
-  { icon: <Clock />, text: "One review a week" },
+const MARQUEE: { text: ReactNode }[] = [
+  { text: "Reads public data. Never moves funds on its own" },
+  { text: <>Balances, trades and holders: <a href={ATTR} target="_blank" rel="noopener noreferrer" style={{ textDecoration: "underline", textUnderlineOffset: 3, textDecorationColor: "var(--line2)" }}>Powered by CoinGecko API</a></> },
+  { text: "Rules checked every day" },
+  { text: "Exit quotes from Jupiter" },
+  { text: "Your keys stay in your wallet" },
+  { text: "One review a week" },
 ];
 
 function Bar({ label, w, value, left, color }: { label: string; w: number; value: string; left: boolean; color: string }) {
@@ -95,8 +89,7 @@ export default function Landing() {
       <section className="wrap" style={css("padding-top:56px;padding-bottom:80px")}>
         <div style={css("display:flex;flex-wrap:wrap;align-items:center;gap:56px 64px")}>
           <div style={css("flex:1 1 440px;min-width:0;max-width:600px")}>
-            <div className="in" style={css("--i:0;display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 12px;border-radius:999px;box-shadow:var(--ring);font-size:13px;font-weight:500;color:var(--ink)")}><span className="dot" />A weekly check-up for Solana wallets</div>
-            <h1 className="in" style={css("--i:1;margin:20px 0 0;font-size:clamp(34px,4.3vw,54px);line-height:1.04;font-weight:500;letter-spacing:-.04em;color:var(--ink)")}>
+            <h1 className="in" style={css("--i:1;margin:0;font-size:clamp(34px,4.3vw,54px);line-height:1.04;font-weight:500;letter-spacing:-.04em;color:var(--ink)")}>
               <span className="ln-line"><span style={css("--l:0")}>Did your wallet</span></span>
               <span className="ln-line"><span style={css("--l:1")}>keep to your own rules</span></span>
               <span className="ln-line"><span style={css("--l:2")}>this week?</span></span>
@@ -107,7 +100,7 @@ export default function Landing() {
               <button className="btn btn-primary btn-lg auto" onClick={primary}>{address ? "Open my check-up" : "Check your wallet"}</button>
               <button className="btn btn-secondary btn-lg auto" onClick={trySample}>Try a sample wallet</button>
             </div>
-            <div className="in" style={css("--i:4;display:flex;align-items:center;gap:8px;margin-top:20px;font-size:14px;color:var(--sub)")}><span style={css("display:flex;color:var(--ink)")}>{Icon.lock()}</span>Read-only. Phron never asks you to sign or move anything.</div>
+            <div className="in" style={css("--i:4;display:flex;align-items:center;gap:8px;margin-top:20px;font-size:14px;color:var(--sub)")}>Phron reads public data. You sign only to save rules or to swap.</div>
           </div>
 
           <div style={css("flex:1 1 420px;min-width:0;max-width:560px;margin:0 auto")}>
@@ -138,7 +131,7 @@ export default function Landing() {
           <div className="mq__track">
             {[0, 1].map((k) => (
               <div className="mq__set" key={k} aria-hidden={k === 1 ? true : undefined}>
-                {MARQUEE.map((m, i) => <span className="mq__item" key={i}>{m.icon}{m.text}</span>)}
+                {MARQUEE.map((m, i) => <span className="mq__item" key={i}>{m.text}</span>)}
               </div>
             ))}
           </div>

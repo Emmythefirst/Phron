@@ -1,4 +1,5 @@
-import { Badge, Chevron, Credit, Disclaimer, Gate, Legend, Rings, Top, lastSevenTs, ringDays } from "../components/ui";
+import { useState } from "react";
+import { Badge, Chevron, CountUp, Credit, Disclaimer, Gate, Legend, Rings, Top, lastSevenTs, ringDays } from "../components/ui";
 import { focusToken, needsALook } from "../copy";
 import { RING_COLOR, RING_NAME, ago, usd } from "../format";
 import type { Review, Ring } from "../types";
@@ -6,10 +7,11 @@ import type { Review, Ring } from "../types";
 const RINGS: Ring[] = ["allocation", "exposure", "exitReady"];
 
 export default function Today() {
-  return <Gate>{(r) => <View r={r} />}</Gate>;
+  return <Gate wide>{(r) => <View r={r} />}</Gate>;
 }
 
 function View({ r }: { r: Review }) {
+  const [hot, setHot] = useState<Ring | null>(null);
   const days = ringDays(r);
   const ts = lastSevenTs(r);
   const looks = needsALook(r);
@@ -24,7 +26,7 @@ function View({ r }: { r: Review }) {
   return (
     <>
       <Top />
-      <main className="pad">
+      <main className="pad wide">
         {noData ? (
           <>
             <h1 className="h1">Nothing to check yet. <span className="dim">This wallet holds no tokens.</span></h1>
@@ -32,22 +34,24 @@ function View({ r }: { r: Review }) {
           </>
         ) : (
           <h1 className="h1 in" style={{ ["--i" as string]: 0 }}>
-            {kept} of {known} rule-days kept.{" "}
+            <CountUp value={kept} /> of {known} rule-days kept.{" "}
             <span className="dim">
-              {slipped > 0 ? `${slipped} slipped in the last 7 days.` : unknown > 0 ? `${unknown} have no data yet.` : "Nothing slipped."}
+              {slipped > 0 ? <><CountUp value={slipped} /> slipped in the last 7 days.</> : unknown > 0 ? `${unknown} have no data yet.` : "Nothing slipped."}
             </span>
           </h1>
         )}
 
-        <section className="card in" style={{ ["--i" as string]: 1, marginTop: 16, padding: 16 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 20 }}>
-            <Rings days={days} labelTs={ts} />
+        <div className="cols">
+        <div className="col-l">
+        <section className="card in ringcard" style={{ ["--i" as string]: 1, padding: 20 }}>
+          <div className="ringrow">
+            <Rings days={days} labelTs={ts} size={168} hot={hot} />
             <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 14 }}>
               {RINGS.map((k) => {
                 const kk = days[k].filter((d) => d === "ok").length;
                 const kn = days[k].filter((d) => d !== "unknown").length;
                 return (
-                  <div key={k} style={{ display: "flex", gap: 10 }}>
+                  <div key={k} className="legrow" style={{ display: "flex", gap: 10 }} onPointerEnter={() => setHot(k)} onPointerLeave={() => setHot(null)} onFocus={() => setHot(k)} onBlur={() => setHot(null)} tabIndex={0}>
                     <span style={{ flex: "none", width: 8, height: 8, marginTop: 6, borderRadius: "50%", background: RING_COLOR[k] }} />
                     <div>
                       <div className="rt">{RING_NAME[k]}</div>
@@ -60,8 +64,16 @@ function View({ r }: { r: Review }) {
           </div>
           <Legend />
         </section>
-
-        <section className="in" style={{ ["--i" as string]: 2, marginTop: 20 }}>
+        {focus && (
+          <a className="btn btn-primary in" style={{ ["--i" as string]: 4, marginTop: 12 }} href={`#/options/${focus.token}`}>See options for {focus.symbol ?? "this token"}</a>
+        )}
+        <a className="row in" style={{ ["--i" as string]: 5, marginTop: 8, padding: "0 4px", minHeight: 44, borderRadius: 10 }} href="#/digest">
+          <span className="grow1 rs" style={{ fontSize: 13 }}>Worth now <b className="num" style={{ color: "var(--ink)", fontWeight: 500 }}>{usd(r.now.totalUsd)}</b></span>
+          <span className="rt" style={{ fontSize: 13, color: "var(--blue)" }}>Read this week's review</span>
+        </a>
+        </div>
+        <div className="col-r">
+        <section className="in" style={{ ["--i" as string]: 2 }}>
           <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", marginBottom: 8 }}>
             <h2 className="sec">{looks.length ? "Needs a look" : "All within your rules"}</h2>
             <span className="cap">Updated {ago(r.generatedAt)}</span>
@@ -92,13 +104,8 @@ function View({ r }: { r: Review }) {
           </div>
         )}
 
-        {focus && (
-          <a className="btn btn-primary in" style={{ ["--i" as string]: 4, marginTop: 16 }} href={`#/options/${focus.token}`}>See options for {focus.symbol ?? "this token"}</a>
-        )}
-        <a className="row in" style={{ ["--i" as string]: 5, marginTop: 12, padding: "0 4px", minHeight: 44, borderRadius: 10 }} href="#/digest">
-          <span className="grow1 rs" style={{ fontSize: 13 }}>Worth now <b className="num" style={{ color: "var(--ink)", fontWeight: 500 }}>{usd(r.now.totalUsd)}</b></span>
-          <span className="rt" style={{ fontSize: 13, color: "var(--blue)" }}>Read this week's review</span>
-        </a>
+        </div>
+        </div>
         <Credit show={["data", "quotes"]} note="Balances, prices and holder data." />
         <Disclaimer />
       </main>

@@ -149,3 +149,106 @@ input.field:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
   .toast{bottom:32px}
   .h1{font-size:34px;line-height:38px}
 }
+
+/* ======== polish pass ======== */
+:root{
+  --canvas:#F6F6F4;
+  --out:cubic-bezier(.22,1,.36,1);
+  --elev:0 0 0 1px rgb(17 17 17 / .06),0 1px 2px rgb(17 17 17 / .04),0 14px 32px -18px rgb(17 17 17 / .16);
+  --elev-lift:0 0 0 1px rgb(17 17 17 / .07),0 2px 4px rgb(17 17 17 / .04),0 20px 40px -20px rgb(17 17 17 / .24);
+}
+::selection{background:#CFE4FA;color:var(--ink)}
+input{caret-color:var(--blue)}
+.h1,.h2,.sec{text-wrap:balance}
+p,.rs,.cap,.note{text-wrap:pretty}
+
+/* elevation is declared once: a shadow ring, no extra border */
+.card{border-radius:16px;box-shadow:var(--elev)}
+.panel{border:0;border-radius:16px;box-shadow:var(--elev)}
+.row+.row{border-top:1px solid #F0F0F0}
+.chev{display:flex;transition:transform 220ms var(--out)}
+a.row:active{background:var(--surface2)}
+
+/* press feedback */
+.btn:active,.seg button:active,.tab:active{scale:.96}
+.btn-primary{box-shadow:inset 0 1px 0 rgb(255 255 255 / .16),0 1px 2px rgb(0 80 170 / .28)}
+.btn{transition:scale 160ms var(--out),background-color 150ms var(--std),box-shadow 150ms var(--std)}
+
+/* tabs: one pill that slides to the active tab */
+.tab-ind{position:absolute;left:0;top:6px;bottom:6px;border-radius:26px;background:var(--surface2);pointer-events:none}
+.tab-ind.slide{transition:transform 320ms var(--out),width 320ms var(--out)}
+.tab{position:relative;z-index:1}
+.tab.on{background:none}
+
+/* rings */
+.ringrow{display:flex;align-items:center;gap:20px}
+.ringseg{transition:opacity 220ms var(--std)}
+.legrow{margin:-4px -6px;padding:4px 6px;border-radius:8px;outline-offset:0}
+@media (hover:hover){
+  a.row:hover .chev{transform:translateX(3px)}
+  .legrow:hover{background:var(--surface2)}
+  .card.lift{transition:box-shadow 220ms var(--out),translate 220ms var(--out)}
+  .card.lift:hover{box-shadow:var(--elev-lift);translate:0 -1px}
+}
+
+/* floating things arrive from where they belong */
+.menu{transform-origin:top right;box-shadow:var(--elev-lift)}
+.toast{box-shadow:var(--elev-lift)}
+@media (prefers-reduced-motion:no-preference){
+  @keyframes menuIn{from{opacity:0;scale:.96}}
+  @keyframes toastIn{from{opacity:0;translate:-50% 10px}}
+  .menu{animation:menuIn 160ms var(--out)}
+  .toast{animation:toastIn 260ms var(--out)}
+  @keyframes rise{from{opacity:0;transform:translateY(10px);filter:blur(6px)}}
+  .in{animation:rise 700ms var(--out) backwards;animation-delay:calc(var(--i,0) * 60ms)}
+}
+@media (prefers-reduced-motion:reduce){
+  .tab-ind.slide,.chev,.ringseg{transition:none}
+  .in{animation:none}
+}
+
+/* ---- two-column layouts ---- */
+.cols{margin-top:16px}
+.col-r{margin-top:20px}
+.ringcard{padding:20px}
+.ringrow{flex-wrap:wrap}
+@media (min-width:900px){
+  html,body{background:var(--canvas)}
+  .app{max-width:1120px;background:transparent}
+  main.pad{max-width:720px;margin:0 auto;padding:16px 24px 0}
+  main.pad.wide{max-width:1120px}
+  .wide .h1 .dim{display:block}
+  .lbl+.big{margin-top:4px}
+  .tabbar{background:rgb(255 255 255 / .9);box-shadow:var(--elev)}
+  .tab-ind{top:4px;bottom:4px;border-radius:18px}
+  .h1{font-size:40px;line-height:44px;letter-spacing:-.038em}
+  .wide .h1{max-width:30ch}
+  .big{font-size:56px;line-height:60px}
+  .cols{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:28px;margin-top:28px;align-items:start}
+  .cols-hold{grid-template-columns:minmax(0,4fr) minmax(0,8fr)}
+  .col-l{position:sticky;top:84px}
+  .col-r{margin-top:0}
+  .ringrow{flex-wrap:nowrap}
+  .row{padding:8px 20px}
+  .menu{right:24px;top:60px}
+}
+
+/* connect + timeline layouts */
+.cols-conn{display:grid;gap:20px;margin-top:8px}
+.g-trust{margin-top:4px}
+.trustrow{padding:10px 0}
+.trustrow+.trustrow{border-top:1px solid var(--line)}
+.formcard{padding:0}
+.cols-tl{margin-top:16px}
+.tlcard{margin-top:4px}
+@media (min-width:900px){
+  .cols-conn{grid-template-columns:minmax(0,6fr) minmax(0,5fr);grid-template-areas:"head form" "trust form";column-gap:64px;row-gap:28px;margin-top:48px;align-items:start}
+  .g-head{grid-area:head;margin:0;font-size:48px;line-height:52px;max-width:14ch}
+  .g-form{grid-area:form}
+  .g-trust{grid-area:trust;max-width:420px}
+  .formcard{padding:24px;border-radius:20px;background:#fff;box-shadow:var(--elev)}
+  .cols-tl{grid-template-columns:minmax(0,7fr) minmax(0,5fr)}
+  .tlcard{position:sticky;top:84px;margin-top:0}
+  .tlcard .cell{width:18px;height:18px;border-radius:5px}
+}
+@media (min-width:900px){.tlcard .seg{flex-wrap:wrap;overflow:visible!important}}

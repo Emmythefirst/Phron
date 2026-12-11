@@ -1,10 +1,10 @@
-import { Badge, Credit, Disclaimer, Gate, Token, Top } from "../components/ui";
+import { Badge, CountUp, Credit, Disclaimer, Gate, Token, Top } from "../components/ui";
 import { exitFor, priced } from "../copy";
 import { pct, usd } from "../format";
 import type { Holding, Review } from "../types";
 
 export default function Holdings() {
-  return <Gate>{(r) => <View r={r} />}</Gate>;
+  return <Gate wide>{(r) => <View r={r} />}</Gate>;
 }
 
 const STALE_DAYS = 7;
@@ -34,19 +34,23 @@ function View({ r }: { r: Review }) {
   return (
     <>
       <Top />
-      <main className="pad">
+      <main className="pad wide">
+        <div className="cols cols-hold">
+        <div className="col-l in" style={{ ["--i" as string]: 0 }}>
         <div className="lbl sub" style={{ fontWeight: 400 }}>Worth now</div>
-        <div className="big">{usd(r.now.totalUsd)}</div>
+        <div className="big"><CountUp value={r.now.totalUsd} format={usd} ms={800} /></div>
         <div style={{ marginTop: 4, fontSize: 14, lineHeight: "20px", color: "var(--sub)" }}>
           {noRoute > 0
             ? <>Selling what has a route today would bring in about <b className="num" style={{ color: "var(--ink)", fontWeight: 500 }}>{usd(exitTotal)}</b>. {noRoute} {noRoute === 1 ? "holding has" : "holdings have"} no route, so {noRoute === 1 ? "it is" : "they are"} not counted.</>
             : <>Selling everything today would bring in about <b className="num" style={{ color: "var(--ink)", fontWeight: 500 }}>{usd(exitTotal)}</b>.</>}
         </div>
 
+        </div>
+        <div className="col-r">
         {hs.length === 0 ? (
-          <div className="note" style={{ marginTop: 20 }}>No priced tokens in this wallet yet.</div>
+          <div className="note">No priced tokens in this wallet yet.</div>
         ) : (
-          <div className="panel" style={{ marginTop: 20 }}>
+          <div className="panel in" style={{ ["--i" as string]: 1 }}>
             {hs.map((h) => {
               const over = limit != null && h.kind === "other" && h.sharePct > limit;
               const top10 = r.rules.maxTop10Pct != null && h.indicators?.top10Pct != null && h.indicators.top10Pct > r.rules.maxTop10Pct;
@@ -86,7 +90,9 @@ function View({ r }: { r: Review }) {
           </div>
         )}
 
-        <p className="cap" style={{ margin: "12px 0 0" }}>
+        </div>
+        </div>
+        <p className="cap" style={{ margin: "16px 0 0" }}>
           {limit != null ? `The tick marks your ${pct(limit, 0)} limit. SOL and stablecoins do not count toward it. ` : ""}
           Exit is what a Jupiter quote returns for the whole position today. A paper value with no exit is not money you can take out.
         </p>

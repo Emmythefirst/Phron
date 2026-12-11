@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { go, type Route } from "../router";
 import { useStore } from "../store";
 import { RING_COLOR, RING_NAME, RULE_RING, initial, short, tint, weekday } from "../format";
@@ -70,8 +70,25 @@ const TABS: { to: string; label: string; icon: () => ReactNode; names: Route["na
   { to: "/rules", label: "Rules", icon: Icon.rules, names: ["rules", "email"] },
 ];
 export function TabBar({ route }: { route: Route }) {
+  const nav = useRef<HTMLElement>(null);
+  const [ind, setInd] = useState<{ x: number; w: number; ready: boolean } | null>(null);
+  const activeTo = TABS.find((t) => t.names.includes(route.name))?.to;
+  useLayoutEffect(() => {
+    const place = (animate: boolean) => {
+      const el = nav.current?.querySelector<HTMLElement>(".tab.on");
+      if (!el) { setInd(null); return; }
+      setInd((p) => ({ x: el.offsetLeft, w: el.offsetWidth, ready: animate || (p?.ready ?? false) }));
+    };
+    place(false);
+    // enable the slide only after the first placement, so the pill never flies in from the corner on load
+    const t = requestAnimationFrame(() => setInd((p) => (p ? { ...p, ready: true } : p)));
+    const onResize = () => place(false);
+    window.addEventListener("resize", onResize);
+    return () => { cancelAnimationFrame(t); window.removeEventListener("resize", onResize); };
+  }, [activeTo]);
   return (
-    <nav className="tabbar" aria-label="Main">
+    <nav className="tabbar" aria-label="Main" ref={nav}>
+      {ind && <span className={ind.ready ? "tab-ind slide" : "tab-ind"} style={{ width: ind.w, transform: `translateX(${ind.x}px)` }} aria-hidden="true" />}
       {TABS.map((t) => {
         const on = t.names.includes(route.name);
         return <a key={t.to} className={on ? "tab on" : "tab"} href={`#${t.to}`} aria-current={on ? "page" : undefined}>{t.icon()}{t.label}</a>;
@@ -105,6 +122,29 @@ export function Disclaimer() {
 }
 
 /* ---------- small pieces ---------- */
+/** Counts up once when it first shows. Honours reduced motion; the final value is always in the DOM text for assistive tech. */
+export function CountUp({ value, format = (n: number) => String(Math.round(n)), ms = 700 }: { value: number; format?: (n: number) => string; ms?: number }) {
+  const [shown, setShown] = useState(() => (window.matchMedia("(prefers-reduced-motion: reduce)").matches ? value : 0));
+  const from = useRef(shown);
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) { setShown(value); return; }
+    const start = performance.now();
+    const a = from.current;
+    let raf = 0;
+    const tick = (now: number) => {
+      const t = Math.min(1, (now - start) / ms);
+      const e = 1 - Math.pow(1 - t, 4);
+      const v = a + (value - a) * e;
+      setShown(v);
+      from.current = v;
+      if (t < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [value, ms]);
+  return <span className="num" aria-label={format(value)}>{format(shown)}</span>;
+}
+
 export function Badge({ tone, children }: { tone: "ok" | "warn" | "bad" | "info" | "mute"; children: ReactNode }) {
   return <span className={`badge b-${tone}`}>{children}</span>;
 }
@@ -114,20 +154,29 @@ export function Token({ symbol, kind, size = 36 }: { symbol: string | null; kind
   return <span className="tok" style={{ background: t.bg, color: t.fg, width: size, height: size, ...(size > 36 ? { borderRadius: 12, fontSize: 17 } : null) }}>{initial(symbol)}</span>;
 }
 
-export function Chevron() { return <span className="sub" style={{ display: "flex" }}>{Icon.chevron()}</span>; }
+export function Chevron() { return <span className="sub chev">{Icon.chevron()}</span>; }
 
 export function Skeleton({ h = 20, w = "100%", mt = 0 }: { h?: number; w?: number | string; mt?: number }) {
   return <div className="skel" style={{ height: h, width: w, marginTop: mt }} aria-hidden="true" />;
 }
 
-export function Loading({ label = "Reading your wallet" }: { label?: string }) {
+export function Loading({ label = "Reading your wallet", wide }: { label?: string; wide?: boolean }) {
   return (
-    <main className="pad" role="status" aria-live="polite" style={{ paddingTop: 20 }}>
+    <main className={wide ? "pad wide" : "pad"} role="status" aria-live="polite" style={{ paddingTop: 20 }}>
       <span className="sr">{label}</span>
-      <Skeleton h={64} w="90%" />
-      <Skeleton h={190} mt={16} />
-      <Skeleton h={20} w="40%" mt={24} />
-      <Skeleton h={168} mt={10} />
+      <Skeleton h={wide ? 88 : 64} w="90%" />
+      {wide ? (
+        <div className="cols">
+          <div className="col-l"><Skeleton h={220} /></div>
+          <div className="col-r"><Skeleton h={20} w="40%" /><Skeleton h={228} mt={10} /></div>
+        </div>
+      ) : (
+        <>
+          <Skeleton h={190} mt={16} />
+          <Skeleton h={20} w="40%" mt={24} />
+          <Skeleton h={168} mt={10} />
+        </>
+      )}
       <p className="cap" style={{ marginTop: 16 }}>{label}. A new wallet takes up to half a minute the first time.</p>
     </main>
   );
@@ -147,11 +196,11 @@ export function ErrorView({ message, onRetry }: { message: string; onRetry?: () 
 }
 
 /** Gate for any screen that needs the review: shows loading and error states, passes data on. */
-export function Gate({ children }: { children: (r: Review) => ReactNode }) {
+export function Gate({ children, wide }: { children: (r: Review) => ReactNode; wide?: boolean }) {
   const { load, reload, address } = useStore();
   if (!address) { go("/connect"); return null; }
   if (load.status === "error") return <ErrorView message={load.message} onRetry={reload} />;
-  if (load.status !== "ready") return <Loading />;
+  if (load.status !== "ready") return <Loading wide={wide} />;
   return <>{children(load.data)}</>;
 }
 
@@ -178,7 +227,7 @@ export function lastSevenTs(r: Review): number[] { return r.dayTs.slice(-7); }
 const BROKEN = "#FFD3CE";
 const UNKNOWN = "#E4E4E7";
 
-export function Rings({ days, labelTs, size = 148 }: { days: RingDays; labelTs: number[]; size?: number }) {
+export function Rings({ days, labelTs, size = 148, hot }: { days: RingDays; labelTs: number[]; size?: number; hot?: Ring | null }) {
   const order: { ring: Ring; r: number }[] = [
     { ring: "allocation", r: 62 }, { ring: "exposure", r: 48 }, { ring: "exitReady", r: 34 },
   ];
@@ -194,8 +243,8 @@ export function Rings({ days, labelTs, size = 148 }: { days: RingDays; labelTs: 
         days[ring].map((s, i) => (
           <circle
             key={ring + i}
-            className={s === "ok" ? "segc" : undefined}
-            style={s === "ok" ? { animationDelay: `${150 + ri * 110 + i * 45}ms` } : undefined}
+            className={s === "ok" ? "segc ringseg" : "ringseg"}
+            style={{ ...(s === "ok" ? { animationDelay: `${150 + ri * 110 + i * 45}ms` } : null), opacity: hot && hot !== ring ? 0.18 : 1 }}
             cx="74" cy="74" r={r} fill="none" pathLength="70"
             strokeDashoffset={-10 * i} transform="rotate(-90 74 74)"
             stroke={s === "ok" ? RING_COLOR[ring] : s === "breach" ? BROKEN : UNKNOWN}

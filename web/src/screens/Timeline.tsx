@@ -5,7 +5,7 @@ import { dateLabel, weekday } from "../format";
 import type { DayStatus, Review, RuleKey } from "../types";
 
 export default function Timeline() {
-  return <Gate>{(r) => <View r={r} />}</Gate>;
+  return <Gate wide>{(r) => <View r={r} />}</Gate>;
 }
 
 function View({ r }: { r: Review }) {
@@ -23,10 +23,11 @@ function View({ r }: { r: Review }) {
   return (
     <>
       <Top />
-      <main className="pad">
-        <h1 className="h1">Timeline. <span className="dim">Every event that touched a rule.</span></h1>
+      <main className="pad wide">
+        <h1 className="h1 in">Timeline. <span className="dim">Every event that touched a rule.</span></h1>
 
-        <div style={{ marginTop: 20 }}>
+        <div className="cols cols-tl">
+        <div className="col-l-ev in" style={{ ["--i" as string]: 1 }}>
           {events.length === 0 && <div className="note">No events yet. Rule changes and trades show up here as Phron sees them.</div>}
           {events.map((e, i) => {
             const t = eventText(r, e);
@@ -47,7 +48,7 @@ function View({ r }: { r: Review }) {
           })}
         </div>
 
-        <section className="card" style={{ marginTop: 4, padding: 16 }}>
+        <section className="card in tlcard" style={{ ["--i" as string]: 2, padding: 20 }}>
           <h2 className="sec">{RULE_LABEL[rule].name}, last 8 weeks</h2>
           <div className="seg" role="group" aria-label="Rule" style={{ marginTop: 10, overflowX: "auto" }}>
             {available.map((k) => (
@@ -76,6 +77,7 @@ function View({ r }: { r: Review }) {
               : "Oldest week on the left, most recent on the right. Each column is one week, top to bottom."}
           </p>
         </section>
+        </div>
         <Credit show={["data"]} note="Prices, balances and trade history." />
         <Disclaimer />
       </main>
