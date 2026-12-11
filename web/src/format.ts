@@ -59,8 +59,9 @@ export function tint(symbol: string | null, kind?: string): { bg: string; fg: st
   return { bg, fg };
 }
 export function initial(symbol: string | null): string {
-  const s = (symbol ?? "?").replace(/^[^A-Za-z0-9]+/, "");
-  return (s[0] ?? "?").toUpperCase();
+  const s = (symbol ?? "?").replace(/^[^\p{L}\p{N}]+/u, "");
+  const first = s ? [...s][0] : "?";
+  return first.toUpperCase();
 }
 
 export const SOLANA_ADDRESS = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;

@@ -28,7 +28,6 @@ a.row{transition:background-color 150ms var(--std)}
 .rs{font-size:12px;line-height:16px;color:var(--sub)}
 .grow1{flex:1;min-width:0}
 .btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;height:48px;padding:0 16px;border:0;border-radius:12px;font-size:15px;line-height:20px;font-weight:500;cursor:pointer;transition:scale 160ms var(--ease),background-color 150ms var(--std)}
-.btn:active{scale:.97}
 .btn-primary{background:var(--blue);color:#fff}
 .btn-secondary{background:#fff;color:var(--ink);box-shadow:inset 0 0 0 1px var(--line2)}
 .btn-ghost{background:transparent;color:var(--ink)}
@@ -41,7 +40,6 @@ a.row{transition:background-color 150ms var(--std)}
 .b-mute{background:var(--surface2);color:#4B4B4B}
 .seg{display:flex;gap:2px;padding:3px;border-radius:12px;background:var(--surface2)}
 .seg button{flex:1;height:38px;border:0;border-radius:9px;background:transparent;font-size:13px;font-weight:500;color:var(--sub);cursor:pointer;transition:background-color 150ms var(--std),color 150ms var(--std),scale 160ms var(--ease)}
-.seg button:active{scale:.97}
 .seg button.on{background:#fff;color:var(--ink);box-shadow:var(--ring)}
 .sw{position:relative;flex:none;width:44px;height:44px;margin:-8px -8px -8px 0;padding:0;border:0;background:none;cursor:pointer}
 .sw::before{content:"";position:absolute;left:4px;top:12px;width:36px;height:20px;border-radius:999px;background:var(--ctl);transition:background-color 150ms var(--std)}
@@ -52,9 +50,8 @@ a.row{transition:background-color 150ms var(--std)}
 .track{position:relative;height:4px;border-radius:999px;background:var(--surface2)}
 .fill{position:absolute;left:0;top:0;height:4px;border-radius:999px;transform-origin:left center}
 .tick{position:absolute;top:-3px;width:1px;height:10px;background:var(--ink)}
-.tabbar{position:absolute;left:16px;right:16px;bottom:16px;height:64px;padding:6px;display:flex;gap:4px;border-radius:32px;background:rgb(255 255 255 / .88);-webkit-backdrop-filter:blur(20px) saturate(180%);backdrop-filter:blur(20px) saturate(180%);box-shadow:var(--md)}
+.tabbar{position:absolute;left:16px;right:16px;bottom:16px;height:64px;padding:6px;display:flex;gap:4px;border-radius:32px;background:rgb(255 255 255 / .88);-webkit-backdrop-filter:blur(12px) saturate(160%);backdrop-filter:blur(12px) saturate(160%);box-shadow:var(--md)}
 .tab{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border-radius:26px;font-size:11px;line-height:14px;font-weight:500;color:var(--sub);transition:background-color 150ms var(--std),color 150ms var(--std),scale 160ms var(--ease)}
-.tab:active{scale:.97}
 .tab.on{background:var(--surface2);color:var(--ink)}
 .back{display:inline-flex;align-items:center;gap:4px;height:44px;margin-left:-8px;padding:0 8px;font-size:14px;font-weight:500;color:var(--ink)}
 .seq{position:relative;display:flex;gap:14px;padding-bottom:20px}
@@ -83,11 +80,7 @@ a.row:hover{background:var(--surface)}
 .tab:not(.on):hover{color:var(--ink)}
 }
 @media (prefers-reduced-motion:no-preference){
-@keyframes fadeUp{from{opacity:0;transform:translateY(12px);filter:blur(4px)}}
-@keyframes segIn{from{stroke-dasharray:0 70}}
 @keyframes grow{from{transform:scaleX(0)}}
-.in{animation:fadeUp 600ms var(--expo) backwards;animation-delay:calc(var(--i,0) * 70ms)}
-.segc{animation:segIn 520ms var(--expo) backwards}
 .gr{animation:grow 700ms var(--expo) backwards}
 }
 
@@ -100,7 +93,6 @@ body{background:var(--surface2);min-height:100dvh}
 .tabbar{position:fixed;left:50%;right:auto;width:min(398px,calc(100vw - 32px));translate:-50% 0;z-index:20}
 .tab{text-decoration:none}
 button.tab{border:0;background:none;cursor:pointer}
-.in{animation-fill-mode:backwards}
 .addr{cursor:pointer;border:0;font-family:inherit}
 .addr:hover{background:var(--surface)}
 .btn[disabled]{opacity:.5;cursor:not-allowed}
@@ -120,8 +112,9 @@ input.field:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 .credit a{color:var(--ink2);text-decoration:underline;text-underline-offset:2px;text-decoration-color:var(--line2)}
 .credit a:hover{color:var(--ink)}
 .credit.center{text-align:center}
-.skel{border-radius:8px;background:linear-gradient(90deg,var(--surface2),#fff 50%,var(--surface2));background-size:200% 100%}
-@media (prefers-reduced-motion:no-preference){@keyframes shimmer{to{background-position:-200% 0}}.skel{animation:shimmer 1.4s linear infinite}}
+.skel{position:relative;overflow:hidden;border-radius:8px;background:var(--surface2)}
+.skel::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgb(255 255 255 / .75),transparent);transform:translateX(-100%)}
+@media (prefers-reduced-motion:no-preference){@keyframes shimmer{to{transform:translateX(100%)}}.skel::after{animation:shimmer 1.4s linear infinite}}
 .spin{width:16px;height:16px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent}
 @media (prefers-reduced-motion:no-preference){@keyframes spin{to{transform:rotate(360deg)}}.spin{animation:spin .7s linear infinite}}
 .linkbtn{border:0;background:none;padding:0;font:inherit;color:var(--blue);cursor:pointer}
@@ -135,7 +128,7 @@ input.field:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 .rowinput{width:72px;height:36px;padding:0 8px;border:0;border-radius:8px;background:#fff;box-shadow:inset 0 0 0 1px var(--ctl);font:inherit;font-size:14px;font-weight:500;text-align:right;color:var(--ink);font-variant-numeric:tabular-nums}
 .rowinput:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
 .rowinput:disabled{opacity:.4}
-.toast{position:fixed;left:50%;bottom:96px;translate:-50% 0;z-index:40;max-width:calc(100vw - 32px);padding:10px 16px;border-radius:999px;background:#111;color:#fff;font-size:13px;box-shadow:var(--md)}
+.toast{position:fixed;left:50%;bottom:96px;translate:-50% 8px;opacity:0;z-index:40;max-width:calc(100vw - 32px);padding:10px 16px;border-radius:999px;background:#111;color:#fff;font-size:13px;box-shadow:var(--md)}
 .mark{display:inline-block;width:10px;height:10px;border-radius:3px}
 
 /* ---- desktop: the app is a centred web column with the tabs in the header, not a phone bar ---- */
@@ -166,7 +159,7 @@ p,.rs,.cap,.note{text-wrap:pretty}
 .card{border-radius:16px;box-shadow:var(--elev)}
 .panel{border:0;border-radius:16px;box-shadow:var(--elev)}
 .row+.row{border-top:1px solid #F0F0F0}
-.chev{display:flex;transition:transform 220ms var(--out)}
+.chev{display:flex}
 a.row:active{background:var(--surface2)}
 
 /* press feedback */
@@ -176,7 +169,7 @@ a.row:active{background:var(--surface2)}
 
 /* tabs: one pill that slides to the active tab */
 .tab-ind{position:absolute;left:0;top:6px;bottom:6px;border-radius:26px;background:var(--surface2);pointer-events:none}
-.tab-ind.slide{transition:transform 320ms var(--out),width 320ms var(--out)}
+.tab-ind.slide{transition:transform 220ms var(--out),width 220ms var(--out)}
 .tab{position:relative;z-index:1}
 .tab.on{background:none}
 
@@ -185,26 +178,31 @@ a.row:active{background:var(--surface2)}
 .ringseg{transition:opacity 220ms var(--std)}
 .legrow{margin:-4px -6px;padding:4px 6px;border-radius:8px;outline-offset:0}
 @media (hover:hover){
-  a.row:hover .chev{transform:translateX(3px)}
   .legrow:hover{background:var(--surface2)}
-  .card.lift{transition:box-shadow 220ms var(--out),translate 220ms var(--out)}
-  .card.lift:hover{box-shadow:var(--elev-lift);translate:0 -1px}
 }
 
 /* floating things arrive from where they belong */
 .menu{transform-origin:top right;box-shadow:var(--elev-lift)}
-.toast{box-shadow:var(--elev-lift)}
+.toast{box-shadow:var(--elev-lift);transition:opacity 220ms var(--out),translate 220ms var(--out)}
+.toast.on{opacity:1;translate:-50% 0}
+.toast:not(.on){transition-duration:160ms}
+
+/* reveal: short, plays the first time a screen shows, never again on tab switches */
+@keyframes rise{from{opacity:0;transform:translateY(6px)}}
+@keyframes fade{from{opacity:0}}
+@keyframes ringIn{from{opacity:0;transform:rotate(-24deg) scale(.94)}}
+.screen{display:contents}
+.screen.still .in,.screen.still .ringsvg{animation:none}
 @media (prefers-reduced-motion:no-preference){
   @keyframes menuIn{from{opacity:0;scale:.96}}
-  @keyframes toastIn{from{opacity:0;translate:-50% 10px}}
   .menu{animation:menuIn 160ms var(--out)}
-  .toast{animation:toastIn 260ms var(--out)}
-  @keyframes rise{from{opacity:0;transform:translateY(10px);filter:blur(6px)}}
-  .in{animation:rise 700ms var(--out) backwards;animation-delay:calc(var(--i,0) * 60ms)}
+  .in{animation:rise 240ms var(--out) backwards;animation-delay:calc(var(--i,0) * 30ms)}
+  .ringsvg{animation:ringIn 480ms var(--out) backwards}
 }
 @media (prefers-reduced-motion:reduce){
-  .tab-ind.slide,.chev,.ringseg{transition:none}
-  .in{animation:none}
+  .tab-ind.slide,.ringseg{transition:none}
+  .in{animation:fade 150ms ease backwards}
+  .toast{translate:-50% 0}
 }
 
 /* ---- two-column layouts ---- */
@@ -252,3 +250,7 @@ a.row:active{background:var(--surface2)}
   .tlcard .cell{width:18px;height:18px;border-radius:5px}
 }
 @media (min-width:900px){.tlcard .seg{flex-wrap:wrap;overflow:visible!important}}
+
+/* very large totals (eleven characters or more) step down so they never reach the list column */
+.big-long{font-size:34px;line-height:40px;overflow-wrap:anywhere}
+@media (min-width:900px){.big-long{font-size:44px;line-height:48px}}

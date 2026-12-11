@@ -7,7 +7,21 @@ import { useStore } from "../store";
 import type { Narration, Review, Ring } from "../types";
 
 export default function Digest() {
-  return <Gate>{(r) => <View r={r} />}</Gate>;
+  return <Gate>{(r) => (r.weeks.length === 0 ? <NoWeeks /> : <View r={r} />)}</Gate>;
+}
+
+/** A wallet with no history yet has no week to review. Say so instead of failing. */
+function NoWeeks() {
+  return (
+    <>
+      <Top back={{ to: "/today", label: "Today" }} />
+      <main className="pad" style={{ paddingTop: 4 }}>
+        <h1 className="h1 in">No week to review yet. <span className="dim">Phron needs at least one full week of activity in this wallet.</span></h1>
+        <Credit show={["data"]} />
+        <Disclaimer />
+      </main>
+    </>
+  );
 }
 
 const signed = (n: number) => (Math.abs(n) < 0.005 ? "$0.00" : n < 0 ? `${MINUS}${usd(Math.abs(n))}` : `+${usd(n)}`);

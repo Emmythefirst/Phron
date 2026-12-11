@@ -1,4 +1,4 @@
-import { Badge, CountUp, Credit, Disclaimer, Gate, Token, Top } from "../components/ui";
+import { Badge, Credit, Disclaimer, Gate, Token, Top } from "../components/ui";
 import { exitFor, priced } from "../copy";
 import { pct, usd } from "../format";
 import type { Holding, Review } from "../types";
@@ -38,12 +38,12 @@ function View({ r }: { r: Review }) {
         <div className="cols cols-hold">
         <div className="col-l in" style={{ ["--i" as string]: 0 }}>
         <div className="lbl sub" style={{ fontWeight: 400 }}>Worth now</div>
-        <div className="big"><CountUp value={r.now.totalUsd} format={usd} ms={800} /></div>
-        <div style={{ marginTop: 4, fontSize: 14, lineHeight: "20px", color: "var(--sub)" }}>
+        <div className={usd(r.now.totalUsd).length > 10 ? "big big-long" : "big"}>{usd(r.now.totalUsd)}</div>
+        {hs.length > 0 && <div style={{ marginTop: 4, fontSize: 14, lineHeight: "20px", color: "var(--sub)" }}>
           {noRoute > 0
             ? <>Selling what has a route today would bring in about <b className="num" style={{ color: "var(--ink)", fontWeight: 500 }}>{usd(exitTotal)}</b>. {noRoute} {noRoute === 1 ? "holding has" : "holdings have"} no route, so {noRoute === 1 ? "it is" : "they are"} not counted.</>
             : <>Selling everything today would bring in about <b className="num" style={{ color: "var(--ink)", fontWeight: 500 }}>{usd(exitTotal)}</b>.</>}
-        </div>
+        </div>}
 
         </div>
         <div className="col-r">
@@ -93,7 +93,7 @@ function View({ r }: { r: Review }) {
         </div>
         </div>
         <p className="cap" style={{ margin: "16px 0 0" }}>
-          {limit != null ? `The tick marks your ${pct(limit, 0)} limit. SOL and stablecoins do not count toward it. ` : ""}
+          {limit != null && hs.length > 0 ? `The tick marks your ${pct(limit, 0)} limit. SOL and stablecoins do not count toward it. ` : ""}
           Exit is what a Jupiter quote returns for the whole position today. A paper value with no exit is not money you can take out.
         </p>
         <Credit show={["data", "quotes"]} note="Prices and balances." />

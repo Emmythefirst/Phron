@@ -28,7 +28,7 @@
 .mq__set{display:flex;flex:none;align-items:center;gap:48px;padding:20px 24px}
 .mq__item{display:flex;align-items:center;gap:10px;white-space:nowrap;font-size:15px;line-height:20px;color:var(--ink2)}
 .mq__item svg{flex:none;color:var(--ink)}
-.hov{transition:translate 400ms var(--expo),box-shadow 400ms var(--expo)}
+.hov{transition:translate 200ms var(--ease),box-shadow 200ms var(--ease)}
 .dr{position:relative}
 .dr::before{content:"";position:absolute;left:0;right:0;top:0;height:1px;background:var(--ink);transform-origin:left}
 @media (prefers-reduced-motion:no-preference){
@@ -38,8 +38,8 @@
 @keyframes drawX{from{transform:scaleX(0)}}
 .ln-line>span{animation:lineUp 900ms var(--expo) backwards;animation-delay:calc(120ms + var(--l,0) * 90ms)}
 .mq__track{animation:loopX 36s linear infinite}
-.mq:hover .mq__track{animation-play-state:paused}
-.tile.hov:hover,.card.hov:hover{translate:0 -3px}
+@media (hover:hover) and (pointer:fine){.mq:hover .mq__track{animation-play-state:paused}}
+@media (hover:hover) and (pointer:fine){.tile.hov:hover,.card.hov:hover{translate:0 -3px}}
 @supports (animation-timeline:view()){
 .rv{animation:riseIn 1s var(--expo) both;animation-timeline:view();animation-range:entry 5% entry 45%}
 .dr::before{animation:drawX 1s var(--expo) both;animation-timeline:view();animation-range:entry 0% entry 60%}

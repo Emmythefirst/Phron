@@ -92,9 +92,9 @@ function View({ r, mint }: { r: Review; mint: string }) {
                   const over = ok && limit != null && e.costPct > limit;
                   return (
                     <div key={e.fraction} style={{ display: "flex", alignItems: "center", gap: 12, height: 36 }}>
-                      <span className="num rt" style={{ width: 52, fontWeight: 400 }}>{usd(dollars)}</span>
+                      <span className="num rt" style={{ flex: "none", minWidth: 52, fontWeight: 400 }}>{usd(dollars)}</span>
                       <div className="track grow1"><div className="fill gr" style={{ width: `${w}%`, background: over ? "#111" : "#0070E0", animationDelay: "150ms" }} /></div>
-                      <span className="num rt" style={{ width: 64, textAlign: "right", color: ok ? undefined : "#B42318" }}>{ok ? pct(e.costPct) : e.status === "no_route" ? "No route" : "n/a"}</span>
+                      <span className="num rt" style={{ flex: "none", minWidth: 64, textAlign: "right", color: ok ? undefined : "#B42318" }}>{ok ? pct(e.costPct) : e.status === "no_route" ? "No route" : "n/a"}</span>
                     </div>
                   );
                 })}

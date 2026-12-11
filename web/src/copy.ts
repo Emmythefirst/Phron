@@ -69,6 +69,9 @@ export function exitFor(h: Holding, fraction: number) {
 export function signedUsd(n: number) { return usd(n, { sign: true }); }
 export const money = (n: number) => (n < 0 ? `${MINUS}${usd(Math.abs(n))}` : usd(n));
 
+/** Lower-case the first word of a rule name for use mid-sentence, but keep acronyms such as USDC intact. */
+const midSentence = (n: string) => n.replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase());
+
 export function eventText(r: Review, e: Review["events"][number]): { title: string; sub?: string; bad?: boolean; badge?: { tone: "bad" | "ok"; text: string } } {
   const h = holdingOf(r, e.token);
   const s = e.symbol ?? sym(h, "A token");
@@ -78,11 +81,17 @@ export function eventText(r: Review, e: Review["events"][number]): { title: stri
     const inUsd = e.values.inUsd ?? 0;
     return { title: `Swapped ${usd(inUsd)} of ${s} for ${e.symbolOut ?? "another token"}`, sub: "Trade found in your wallet history" };
   }
-  if (e.type === "rule_broken") return { title: `Your ${(rule?.name ?? "rule").toLowerCase()} rule was crossed`, bad: true, badge: { tone: "bad", text: `${ringName} broken` } };
-  if (e.type === "rule_back_within") return { title: `Your ${(rule?.name ?? "rule").toLowerCase()} rule is back within its limit`, badge: { tone: "ok", text: `${ringName} kept` } };
+  if (e.type === "rule_broken") return { title: `Your ${midSentence(rule?.name ?? "rule")} rule was crossed`, bad: true, badge: { tone: "bad", text: `${ringName} broken` } };
+  if (e.type === "rule_back_within") return { title: `Your ${midSentence(rule?.name ?? "rule")} rule is back within its limit`, badge: { tone: "ok", text: `${ringName} kept` } };
   if (e.type === "deposit") return { title: `Added ${usd(e.values.usd ?? 0)}`, sub: "Deposit, not counted as performance" };
   if (e.type === "withdrawal") return { title: `Withdrew ${usd(e.values.usd ?? 0)}`, sub: "Withdrawal, not counted as performance" };
   return { title: e.type.replace(/_/g, " ") };
 }
 
 export function isBreach(c: RuleCheck) { return c.status === "breach"; }
+
+/** "A, B, C and 12 more": long lists of token names stay readable in a sentence. */
+export function nameList(names: string[], max = 3): string {
+  if (names.length <= max) return names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0] ?? "";
+  return `${names.slice(0, max).join(", ")} and ${names.length - max} more`;
+}

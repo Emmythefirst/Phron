@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { go, type Route } from "../router";
 import { useStore } from "../store";
 import { RING_COLOR, RING_NAME, RULE_RING, initial, short, tint, weekday } from "../format";
@@ -121,13 +121,46 @@ export function Disclaimer() {
   return <p className="credit">{(review?.attribution ?? FALLBACK).disclaimer}</p>;
 }
 
+/* ---------- first-visit reveal ---------- */
+/** A screen plays its entrance the first time it shows content in a session. Moving between tabs afterwards is instant. */
+const seen = new Set<string>();
+const RevealCtx = createContext(true);
+export function Screen({ name, children }: { name: string; children: ReactNode }) {
+  const { load } = useStore();
+  const [first] = useState(() => !seen.has(name));
+  const ready = load.status === "ready" || name === "connect";
+  useEffect(() => { if (ready) seen.add(name); }, [ready, name]);
+  return <RevealCtx.Provider value={first}><div className={first ? "screen" : "screen still"}>{children}</div></RevealCtx.Provider>;
+}
+
+/** Toast that eases in and out. Stays mounted briefly after `text` clears so the exit can play. */
+export function Toast({ text }: { text: string | null }) {
+  const [shown, setShown] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (text) {
+      setShown(text);
+      let b = 0;
+      const a = requestAnimationFrame(() => { b = requestAnimationFrame(() => setOpen(true)); });
+      return () => { cancelAnimationFrame(a); cancelAnimationFrame(b); };
+    }
+    setOpen(false);
+    const t = window.setTimeout(() => setShown(null), 200);
+    return () => window.clearTimeout(t);
+  }, [text]);
+  if (!shown) return null;
+  return <div className={open ? "toast on" : "toast"} role="status">{shown}</div>;
+}
+
 /* ---------- small pieces ---------- */
 /** Counts up once when it first shows. Honours reduced motion; the final value is always in the DOM text for assistive tech. */
 export function CountUp({ value, format = (n: number) => String(Math.round(n)), ms = 700 }: { value: number; format?: (n: number) => string; ms?: number }) {
-  const [shown, setShown] = useState(() => (window.matchMedia("(prefers-reduced-motion: reduce)").matches ? value : 0));
+  const first = useContext(RevealCtx);
+  const still = !first || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const [shown, setShown] = useState(() => (still ? value : 0));
   const from = useRef(shown);
   useEffect(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) { setShown(value); return; }
+    if (still) { setShown(value); return; }
     const start = performance.now();
     const a = from.current;
     let raf = 0;
@@ -141,7 +174,7 @@ export function CountUp({ value, format = (n: number) => String(Math.round(n)), 
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [value, ms]);
+  }, [value, ms, still]);
   return <span className="num" aria-label={format(value)}>{format(shown)}</span>;
 }
 
@@ -185,13 +218,16 @@ export function Loading({ label = "Reading your wallet", wide }: { label?: strin
 export function ErrorView({ message, onRetry }: { message: string; onRetry?: () => void }) {
   const { leave } = useStore();
   return (
-    <main className="pad" style={{ paddingTop: 20 }} role="alert">
-      <h1 className="h1" style={{ fontSize: 24, lineHeight: 28 + "px" }}>That did not work. <span className="dim">{message}</span></h1>
+    <>
+    <Top />
+    <main className="pad" style={{ paddingTop: 4 }} role="alert">
+      <h1 className="h1">That did not work. <span className="dim">{message}</span></h1>
       <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 20 }}>
         {onRetry && <button className="btn btn-primary" onClick={onRetry}>Try again</button>}
         <button className="btn btn-secondary" onClick={leave}>Use a different wallet</button>
       </div>
     </main>
+    </>
   );
 }
 
@@ -238,13 +274,13 @@ export function Rings({ days, labelTs, size = 148, hot }: { days: RingDays; labe
     return `${RING_NAME[ring]} kept ${kept} of ${known || d.length} days${known < d.length ? `, ${d.length - known} without data` : ""}`;
   }).join(". ");
   return (
-    <svg width={size} height={size} viewBox="0 0 148 148" role="img" aria-label={`Three rings, one segment per day, ${labelTs.length ? weekday(labelTs[0]) + " to " + weekday(labelTs[labelTs.length - 1]) : "last 7 days"}. ${label}.`} style={{ flex: "none" }}>
+    <svg className="ringsvg" width={size} height={size} viewBox="0 0 148 148" role="img" aria-label={`Three rings, one segment per day, ${labelTs.length ? weekday(labelTs[0]) + " to " + weekday(labelTs[labelTs.length - 1]) : "last 7 days"}. ${label}.`} style={{ flex: "none" }}>
       {order.map(({ ring, r }, ri) =>
         days[ring].map((s, i) => (
           <circle
             key={ring + i}
-            className={s === "ok" ? "segc ringseg" : "ringseg"}
-            style={{ ...(s === "ok" ? { animationDelay: `${150 + ri * 110 + i * 45}ms` } : null), opacity: hot && hot !== ring ? 0.18 : 1 }}
+            className="ringseg"
+            style={{ opacity: hot && hot !== ring ? 0.18 : 1 }}
             cx="74" cy="74" r={r} fill="none" pathLength="70"
             strokeDashoffset={-10 * i} transform="rotate(-90 74 74)"
             stroke={s === "ok" ? RING_COLOR[ring] : s === "breach" ? BROKEN : UNKNOWN}

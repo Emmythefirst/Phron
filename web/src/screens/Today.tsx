@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Badge, Chevron, CountUp, Credit, Disclaimer, Gate, Legend, Rings, Top, lastSevenTs, ringDays } from "../components/ui";
-import { focusToken, needsALook } from "../copy";
+import { focusToken, nameList, needsALook } from "../copy";
 import { RING_COLOR, RING_NAME, ago, usd } from "../format";
 import type { Review, Ring } from "../types";
 
@@ -36,7 +36,7 @@ function View({ r }: { r: Review }) {
           <h1 className="h1 in" style={{ ["--i" as string]: 0 }}>
             <CountUp value={kept} /> of {known} rule-days kept.{" "}
             <span className="dim">
-              {slipped > 0 ? <><CountUp value={slipped} /> slipped in the last 7 days.</> : unknown > 0 ? `${unknown} have no data yet.` : "Nothing slipped."}
+              {slipped > 0 ? <><span style={{ whiteSpace: "nowrap" }}><CountUp value={slipped} /> slipped</span> in the last 7 days.</> : unknown > 0 ? `${unknown} have no data yet.` : "Nothing slipped."}
             </span>
           </h1>
         )}
@@ -67,13 +67,13 @@ function View({ r }: { r: Review }) {
         {focus && (
           <a className="btn btn-primary in" style={{ ["--i" as string]: 4, marginTop: 12 }} href={`#/options/${focus.token}`}>See options for {focus.symbol ?? "this token"}</a>
         )}
-        <a className="row in" style={{ ["--i" as string]: 5, marginTop: 8, padding: "0 4px", minHeight: 44, borderRadius: 10 }} href="#/digest">
+        {!noData && <a className="row in" style={{ ["--i" as string]: 5, marginTop: 8, padding: "0 4px", minHeight: 44, borderRadius: 10 }} href="#/digest">
           <span className="grow1 rs" style={{ fontSize: 13 }}>Worth now <b className="num" style={{ color: "var(--ink)", fontWeight: 500 }}>{usd(r.now.totalUsd)}</b></span>
           <span className="rt" style={{ fontSize: 13, color: "var(--blue)" }}>Read this week's review</span>
-        </a>
+        </a>}
         </div>
         <div className="col-r">
-        <section className="in" style={{ ["--i" as string]: 2 }}>
+        {!noData && <section className="in" style={{ ["--i" as string]: 2 }}>
           <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", marginBottom: 8 }}>
             <h2 className="sec">{looks.length ? "Needs a look" : "All within your rules"}</h2>
             <span className="cap">Updated {ago(r.generatedAt)}</span>
@@ -91,7 +91,7 @@ function View({ r }: { r: Review }) {
           ) : (
             <div className="note">Every rule you set is within its limit today.</div>
           )}
-        </section>
+        </section>}
 
         {notes.length > 0 && (
           <section className="in" style={{ ["--i" as string]: 3, marginTop: 12, display: "flex", flexDirection: "column", gap: 8 }}>
@@ -100,7 +100,7 @@ function View({ r }: { r: Review }) {
         )}
         {r.now.unpriced.length > 0 && (
           <div className="note in" style={{ ["--i" as string]: 3, marginTop: 8 }}>
-            {r.now.unpriced.length} {r.now.unpriced.length === 1 ? "token has" : "tokens have"} no price ({r.now.unpriced.map((u) => u.symbol ?? "unknown").join(", ")}), so {r.now.unpriced.length === 1 ? "it is" : "they are"} left out of every total.
+            {r.now.unpriced.length} {r.now.unpriced.length === 1 ? "token has" : "tokens have"} no price ({nameList(r.now.unpriced.map((u) => u.symbol ?? "an unknown token"))}), so {r.now.unpriced.length === 1 ? "it is" : "they are"} left out of every total.
           </div>
         )}
 
