@@ -4,6 +4,7 @@ import type { Review } from "./types";
 import { activeAddress, connectWallet, signText } from "./wallet";
 import { go } from "./router";
 import { SOLANA_ADDRESS } from "./format";
+import { resetOnboarding, tourDone } from "./onboarding";
 
 /** `stale`: shown from the copy saved on this device while a fresh one loads. `error`: that refresh failed, the saved copy stays. */
 type Load = { status: "idle" } | { status: "loading" } | { status: "ready"; data: Review; stale?: boolean; error?: string } | { status: "error"; message: string };
@@ -33,6 +34,10 @@ interface Ctx {
   setNick(address: string, nick: string): void;
   forget(address: string): void;
   clearDevice(): void;
+  /** the first-run tour: open for a first-time visitor, or on request from You */
+  tourOpen: boolean;
+  startTour(): void;
+  endTour(): void;
 }
 
 const StoreCtx = createContext<Ctx | null>(null);
@@ -96,6 +101,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [tick, setTick] = useState(0);
   const [wallets, setWallets] = useState<string[]>(readWallets);
   const [nicks, setNicks] = useState<Record<string, string>>(readNicks);
+  const [tourOpen, setTourOpen] = useState(false);
   const toastTimer = useRef<number | undefined>(undefined);
 
   const say = useCallback((m: string) => {
@@ -148,6 +154,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [address, preset, tick]);
 
   const open = useCallback((a: string) => {
+    // A person with no saved wallet who has never seen the tour gets it once, right after their first connect.
+    if (!tourDone() && readWallets().length === 0) setTourOpen(true);
     LS.set("phron.address", a);
     setPreset(null);
     setAddress(a);
@@ -168,6 +176,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const clearDevice = useCallback(() => {
     clearCaches();
     ["phron.address", "phron.session", "phron.wallets", "phron.nicks"].forEach((k) => LS.del(k));
+    resetOnboarding(); setTourOpen(false);
     setWallets([]); setNicks({}); setSession(null); setAddress(null); setPreset(null);
     go("/connect");
   }, []);
@@ -218,7 +227,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     ensureSession,
     signOutSession,
     wallets, nicks, setNick, forget, clearDevice,
-  }), [address, sample, load, preset, session, busy, toast, say, open, connect, leave, ensureSession, signOutSession, wallets, nicks, setNick, forget, clearDevice]);
+    tourOpen, startTour: () => setTourOpen(true), endTour: () => setTourOpen(false),
+  }), [tourOpen, address, sample, load, preset, session, busy, toast, say, open, connect, leave, ensureSession, signOutSession, wallets, nicks, setNick, forget, clearDevice]);
 
   return <StoreCtx.Provider value={value}>{children}</StoreCtx.Provider>;
 }

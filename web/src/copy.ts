@@ -1,22 +1,43 @@
 import { MINUS, RULE_RING, pct, usd } from "./format";
 import type { Holding, Review, Ring, RuleCheck, RuleKey } from "./types";
 
-export type RuleUnit = "%" | "days" | "swaps" | "$";
+export type RuleUnit = "%" | "days" | "swaps" | "$" | "tokens" | "SOL";
 export const RULE_LABEL: Record<RuleKey, { name: string; help: string; unit: RuleUnit }> = {
   maxSingleTokenPct: { name: "Biggest single token", help: "Largest share of your wallet any one token may take", unit: "%" },
-  minUsdcPct: { name: "USDC floor", help: "At least this much of your wallet stays in USDC", unit: "%" },
+  minUsdcPct: { name: "Stablecoin floor", help: "At least this much of your wallet stays in USDC or USDT", unit: "%" },
   minTokenAgeDays: { name: "Minimum token age", help: "How old a token's first pool must be, in days", unit: "days" },
   maxTop10Pct: { name: "Top-10 holders", help: "Most of a token's supply the top 10 wallets may own", unit: "%" },
   maxExitCostPct: { name: "Exit cost", help: "Most it may cost to sell a whole position", unit: "%" },
   maxSwapsPerWeek: { name: "Swaps a week", help: "The most swaps you allow yourself in any seven days", unit: "swaps" },
   maxTradeUsd: { name: "Biggest single trade", help: "The largest swap you allow yourself in a day", unit: "$" },
+  maxBuyAfterRisePct: { name: "No buying a pump", help: "Do not buy a token that rose more than this the day before", unit: "%" },
+  maxTokenCount: { name: "Tokens held", help: "The most long-tail tokens, worth at least a dollar each, you hold at once", unit: "tokens" },
+  maxLongTailPct: { name: "Long-tail total", help: "The most of your wallet that may sit in long-tail tokens in all", unit: "%" },
+  minSolReserve: { name: "SOL for fees", help: "At least this much SOL kept so you can always act", unit: "SOL" },
+  minLiquidityUsd: { name: "Token liquidity", help: "Each token's biggest pool must hold at least this many dollars", unit: "$" },
+  maxAuthorityPct: { name: "Creator control", help: "The most of your wallet in tokens whose creator can still mint or freeze", unit: "%" },
 };
 export const CORE_RULES: RuleKey[] = ["maxSingleTokenPct", "minUsdcPct", "minTokenAgeDays", "maxTop10Pct", "maxExitCostPct"];
-export const HABIT_RULES: RuleKey[] = ["maxSwapsPerWeek", "maxTradeUsd"];
-export const RULE_ORDER: RuleKey[] = [...CORE_RULES, ...HABIT_RULES];
+export const HABIT_RULES: RuleKey[] = ["maxSwapsPerWeek", "maxTradeUsd", "maxBuyAfterRisePct"];
+/** How the Rules screen groups them. Presets only describe the five core rules; every other rule keeps your own setting. */
+export const RULE_GROUPS: { title: string; note?: string; rules: RuleKey[] }[] = [
+  { title: "What you hold", rules: ["maxSingleTokenPct", "maxLongTailPct", "maxTokenCount", "minUsdcPct", "minSolReserve"] },
+  { title: "The tokens you hold", note: "Observed facts about each token, checked against your own limits. Never a safety rating.", rules: ["minTokenAgeDays", "maxTop10Pct", "minLiquidityUsd", "maxAuthorityPct", "maxExitCostPct"] },
+  { title: "How you trade", note: "Habit rules look at what you do, not what you hold. They are off until you switch one on, and they add a fourth ring to Home.", rules: HABIT_RULES },
+];
+export const RULE_ORDER: RuleKey[] = RULE_GROUPS.flatMap((g) => g.rules);
+
+/** The largest value each rule accepts. These match the limits the server enforces. */
+export const RULE_CAP: Record<RuleKey, number> = {
+  maxSingleTokenPct: 100, minUsdcPct: 100, minTokenAgeDays: 3650, maxTop10Pct: 100, maxExitCostPct: 100,
+  maxSwapsPerWeek: 200, maxTradeUsd: 10_000_000, maxBuyAfterRisePct: 10_000,
+  maxTokenCount: 500, maxLongTailPct: 100, minSolReserve: 10_000, minLiquidityUsd: 1_000_000_000, maxAuthorityPct: 100,
+};
+/** Whole-number rules. */
+export const RULE_INT: Partial<Record<RuleKey, boolean>> = { maxSwapsPerWeek: true, maxTokenCount: true };
 
 /** "At least" rules fail when the value is too low; every other rule fails when it is too high. */
-export const isMinRule = (k: RuleKey) => k === "minUsdcPct" || k === "minTokenAgeDays";
+export const isMinRule = (k: RuleKey) => k === "minUsdcPct" || k === "minTokenAgeDays" || k === "minSolReserve" || k === "minLiquidityUsd";
 
 /** A value in a rule's own unit: 20%, 7 days, 5 swaps, $250. */
 export function fmtRule(k: RuleKey, v: number): string {
@@ -24,6 +45,8 @@ export function fmtRule(k: RuleKey, v: number): string {
   if (u === "%") return `${v < 10 && v % 1 ? v.toFixed(1) : Math.round(v)}%`;
   if (u === "days") return `${Math.round(v)} ${Math.round(v) === 1 ? "day" : "days"}`;
   if (u === "swaps") return `${Math.round(v)} ${Math.round(v) === 1 ? "swap" : "swaps"}`;
+  if (u === "tokens") return `${Math.round(v)} ${Math.round(v) === 1 ? "token" : "tokens"}`;
+  if (u === "SOL") return `${Number(v.toFixed(v < 1 ? 3 : 2))} SOL`;
   return usd(v);
 }
 /** "At most 20%", "At least 7 days", "At most 5 swaps". */
@@ -58,14 +81,23 @@ export function needsALook(r: Review): Look[] {
     let title = "", sub = "";
     switch (c.rule) {
       case "maxSingleTokenPct": title = `${s} is ${pct(v)} of your wallet`; sub = `Your limit is ${pct(lim, 0)}`; break;
-      case "minUsdcPct": title = `USDC is ${pct(v)} of your wallet`; sub = `Your floor is ${pct(lim, 0)}`; break;
+      case "minUsdcPct": title = `Stablecoins are ${pct(v)} of your wallet`; sub = `Your floor is ${pct(lim, 0)}`; break;
       case "maxTop10Pct": title = `${s} top-10 holders own ${pct(v, 0)}`; sub = `Your limit is ${pct(lim, 0)}. An observed fact, not a rating`; break;
       case "minTokenAgeDays": title = `${s} is ${Math.round(v)} days old`; sub = `You asked for at least ${lim} days`; break;
       case "maxExitCostPct":
         if (h?.exits.every((e) => e.status === "no_route")) { title = `No route to sell ${s} was found`; sub = "Paper value is not exit value"; }
         else { title = `${s} exit cost is ${pct(v)}`; sub = `Your limit is ${pct(lim, 0)}`; }
         break;
+      case "maxSwapsPerWeek": title = `${Math.round(v)} swaps in the last 7 days`; sub = `Your cap is ${Math.round(lim)}`; break;
+      case "maxTradeUsd": title = `A ${usd(v)} swap in the last day`; sub = `Your cap is ${usd(lim)}`; break;
+      case "maxBuyAfterRisePct": title = `You bought a token that had risen ${pct(v, 0)} the day before`; sub = `Your limit is ${pct(lim, 0)}`; break;
+      case "maxTokenCount": title = `You hold ${Math.round(v)} long-tail tokens`; sub = `Your cap is ${Math.round(lim)}`; break;
+      case "maxLongTailPct": title = `${pct(v)} of your wallet is in long-tail tokens`; sub = `Your limit is ${pct(lim, 0)}`; break;
+      case "minSolReserve": title = `Only ${fmtRule("minSolReserve", v)} left for fees`; sub = `You asked for at least ${fmtRule("minSolReserve", lim)}`; break;
+      case "minLiquidityUsd": title = `${s} has ${usd(v)} of liquidity`; sub = `You asked for at least ${usd(lim)}`; break;
+      case "maxAuthorityPct": title = `${pct(v)} of your wallet is in tokens the creator can still mint or freeze`; sub = `Your limit is ${pct(lim, 0)}. An observed fact, not a rating`; break;
     }
+    if (!title) { title = `${RULE_LABEL[c.rule].name} is outside your limit`; sub = limitText(c.rule, lim); }
     out.push({ key: `${c.rule}:${c.token ?? ""}`, title, sub, ring, token: c.token, tone: ring === "allocation" ? "bad" : "warn", to });
   }
   const order: Record<Ring, number> = { allocation: 0, exitReady: 1, exposure: 2, habits: 3 };

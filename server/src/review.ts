@@ -221,6 +221,9 @@ export async function buildReview(address: string, opts: ReviewOptions = {}): Pr
             top10Pct: d.ind.top10Pct,
             // no route = cannot be sold: counted as a 100% exit cost for the rule, shown as "no route" in the UI
             exitCostPct: all?.status === "ok" ? all.costPct : all?.status === "no_route" ? 100 : null,
+            liquidityUsd: d.ind.liquidityUsd,
+            // true if the creator can still mint or freeze; false only when both are known to be closed
+            authoritySet: d.ind.mintAuthoritySet === true || d.ind.freezeAuthoritySet === true ? true : d.ind.mintAuthoritySet === false && d.ind.freezeAuthoritySet === false ? false : null,
           }
         : {};
       if (d) factsNow[h.token] = facts;
@@ -270,11 +273,22 @@ export async function buildReview(address: string, opts: ReviewOptions = {}): Pr
 
 
   // Habit rules come from the swap history, not from balances, so they are added to every day, saved or rebuilt.
-  if (rules.maxSwapsPerWeek != null || rules.maxTradeUsd != null) {
-    daily.forEach((d, i) => d.push(...evaluateHabits(swaps, rules, dayTs[i], earliest)));
+  if (rules.maxSwapsPerWeek != null || rules.maxTradeUsd != null || rules.maxBuyAfterRisePct != null) {
+    // how much a long-tail token had risen over the full day before a swap bought it (daily candles, so "the day before")
+    const riseOf = (s: Swap): number | null => {
+      if (kindOf(s.tokenOut) !== "other") return null;
+      const c = closes.get(s.tokenOut);
+      if (!c) return null;
+      const day = dayStart(s.ts);
+      const p1 = priceAtMidnight(c, day);
+      const p0 = priceAtMidnight(c, day - DAY);
+      return p1 != null && p0 != null && p0 > 0 ? (p1 / p0 - 1) * 100 : null;
+    };
+    daily.forEach((d, i) => d.push(...evaluateHabits(swaps, rules, dayTs[i], earliest, riseOf)));
   }
 
-  const MIN_RULES = new Set<string>(["minUsdcPct", "minTokenAgeDays"]);
+  // for "at least" rules the worst value of a day is the lowest one
+  const MIN_RULES = new Set<string>(["minUsdcPct", "minTokenAgeDays", "minSolReserve", "minLiquidityUsd"]);
   const ruleSeries: Record<string, (number | null)[]> = {};
   for (const [k, limit] of Object.entries(rules)) {
     if (limit == null) continue;

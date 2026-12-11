@@ -114,7 +114,7 @@ export function observations(input: ObservationInput): Observation[] {
     });
   }
   const usdc = input.today.find((c) => c.rule === "minUsdcPct" && c.status === "breach");
-  if (usdc) out.push({ kind: "usdc_floor", rule: usdc.rule, values: { usdcPct: usdc.value!, limitPct: usdc.limit }, text: `USDC is ${pct(usdc.value!)} of your wallet. Your rule is at least ${pct(usdc.limit)}.` });
+  if (usdc) out.push({ kind: "usdc_floor", rule: usdc.rule, values: { usdcPct: usdc.value!, limitPct: usdc.limit }, text: `Stablecoins are ${pct(usdc.value!)} of your wallet. Your rule is at least ${pct(usdc.limit)}.` });
 
   if (!out.length) out.push({ kind: "all_kept", values: {}, text: "Every rule you set is being kept today." });
   return out;

@@ -480,14 +480,14 @@ button,[role="button"],.tab,.seg button,.opt,.sw,.btn{-webkit-user-select:none;u
 /* ======== themes ======== */
 :root{
   --card:#fff;--app-bg:#fff;--kept:#111;--on-kept:#fff;--tabbar:rgb(255 255 255 / .9);--shimmer:rgb(255 255 255 / .75);
-  --ok-ink:#0E7A2F;--bad-ink:#B42318;--breach:#FFD3CE;--unknown:#E4E4E7;
+  --ok-ink:#0E7A2F;--bad-ink:#B42318;--breach:#FFD3CE;--unknown:#E4E4E7;--band:#111;--kept-h:#333;
 }
 html[data-theme="dark"]{
   color-scheme:dark;
   --ink:#F4F4F5;--ink2:#D4D4D8;--sub:#A1A1AA;--surface:#1B1B1F;--surface2:#232328;--line:#2C2C32;--line2:#3D3D45;--ctl:#6F6F78;
   --blue:#4DA3FF;--blue-h:#6DB4FF;--canvas:#0E0E11;--card:#18181C;--app-bg:#0E0E11;--kept:#F4F4F5;--on-kept:#111;
   --tabbar:rgb(24 24 28 / .88);--shimmer:rgb(255 255 255 / .07);
-  --ok-ink:#6BD99A;--bad-ink:#FF9A90;--breach:#6B2E2A;--unknown:#34343B;
+  --ok-ink:#6BD99A;--bad-ink:#FF9A90;--breach:#6B2E2A;--unknown:#34343B;--band:#1C1C22;--kept-h:#D4D4D8;
   --elev:0 0 0 1px rgb(255 255 255 / .08),0 1px 2px rgb(0 0 0 / .5),0 14px 32px -18px rgb(0 0 0 / .7);
   --elev-lift:0 0 0 1px rgb(255 255 255 / .1),0 2px 4px rgb(0 0 0 / .5),0 20px 40px -20px rgb(0 0 0 / .8);
   --ring:0 0 0 1px rgb(255 255 255 / .08),0 1px 2px -1px rgb(0 0 0 / .5),0 2px 4px 0 rgb(0 0 0 / .3);
@@ -513,3 +513,22 @@ html[data-theme="dark"] .rb-limit span{background:var(--card)}
 html[data-theme="dark"] .skel{background:var(--surface2)}
 html[data-theme="dark"] .btn-primary{box-shadow:inset 0 1px 0 rgb(255 255 255 / .18),0 1px 2px rgb(0 0 0 / .4)}
 html[data-theme="dark"] .sheet-bd{background:rgb(0 0 0 / .6)}
+
+/* the wallet is an avatar in the header; its address lives in the menu */
+.addr-av{width:44px;height:44px;padding:2px;border-radius:50%;background:none;box-shadow:none;justify-content:center}
+.addr-av:hover{background:none}
+.menuhead{display:flex;align-items:center;gap:12px;padding:10px 12px 12px;margin-bottom:4px;border-bottom:1px solid var(--line)}
+.menu{min-width:240px}
+.addr-id{display:flex;align-items:center;justify-content:center;width:44px;height:44px}
+.top a.brand{min-height:44px;padding-right:16px}
+
+/* first-run tour and the weekly prompt (both live in a Sheet) */
+.tour{display:flex;flex-direction:column;gap:16px;padding-bottom:4px}
+.tour-bar{display:flex;gap:6px}
+.tour-bar i{flex:1;height:3px;border-radius:2px;background:var(--line2);transition:background-color 200ms var(--out)}
+.tour-bar i.on{background:var(--ink)}
+.tour-h{margin:0;font-size:22px;line-height:28px;font-weight:600;letter-spacing:-.01em;text-wrap:balance}
+.tour-p{margin:8px 0 0;font-size:15px;line-height:22px;color:var(--sub);text-wrap:pretty}
+.tour-foot{display:flex;gap:8px}
+.tour-foot .btn{flex:1}
+@media (prefers-reduced-motion:no-preference){.tour-step{animation:rise 240ms var(--out)}}

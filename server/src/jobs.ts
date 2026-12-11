@@ -30,6 +30,12 @@ const RULE_LABEL: Record<string, string> = {
   maxExitCostPct: "Selling a whole position within your exit-cost limit",
   maxSwapsPerWeek: "Swaps in a week within your cap",
   maxTradeUsd: "No single swap above your size cap",
+  maxBuyAfterRisePct: "No buying a token right after it jumped",
+  maxTokenCount: "Number of tokens within your cap",
+  maxLongTailPct: "Long-tail share within your limit",
+  minSolReserve: "Enough SOL kept for fees",
+  minLiquidityUsd: "Token liquidity above your minimum",
+  maxAuthorityPct: "Share in tokens the creator can still mint or freeze within your limit",
 };
 
 export async function runDaily(log = console.log) {

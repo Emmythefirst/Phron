@@ -1,10 +1,10 @@
 import { useState } from "react";
-import { Credit, Logo } from "../components/ui";
+import { Credit, Icon, Logo } from "../components/ui";
 import { SOLANA_ADDRESS } from "../format";
 import { useStore } from "../store";
 
 export default function Connect() {
-  const { open, connect, busy, sample } = useStore();
+  const { open, connect, busy, sample, address } = useStore();
   const [value, setValue] = useState("");
   const [error, setError] = useState<string | null>(null);
 
@@ -33,7 +33,9 @@ export default function Connect() {
 
   return (
     <>
-      <div className="top"><div className="brand"><Logo />Phron</div></div>
+      <div className="top">
+        {address ? <a className="back" href="#/you">{Icon.back()}Back</a> : <a className="brand" href="#/" aria-label="Phron, back to the home page"><Logo />Phron</a>}
+      </div>
       <main className="pad wide" style={{ paddingTop: 20 }}>
         <div className="cols-conn">
         <h1 className="h1 in g-head" style={{ ["--i" as string]: 0 }}>

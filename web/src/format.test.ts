@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { price } from "./format";
+import { initials, price } from "./format";
 
 describe("price", () => {
   it("shows ordinary prices with cents", () => {
@@ -16,5 +16,24 @@ describe("price", () => {
     expect(price(null)).toBe("n/a");
     expect(price(0)).toBe("n/a");
     expect(price(NaN)).toBe("n/a");
+  });
+});
+
+describe("initials", () => {
+  const addr = "6RLAFxADqA74R1JKBp4Nc1sJEZuyPLCpTT9JRvpaWAWE";
+  it("uses the first two letters of a single name, or the first letters of two words", () => {
+    expect(initials("Emmy", addr)).toBe("EM");
+    expect(initials("e", addr)).toBe("E");
+    expect(initials("Jo Dane", addr)).toBe("JD");
+    expect(initials("  main   wallet  ", addr)).toBe("MW");
+  });
+  it("falls back to the first two characters of the address", () => {
+    expect(initials(undefined, addr)).toBe("6R");
+    expect(initials("", addr)).toBe("6R");
+    expect(initials("   ", addr)).toBe("6R");
+  });
+  it("skips leading symbols and handles emoji and non-Latin names", () => {
+    expect(initials("@trader", addr)).toBe("TR");
+    expect(initials("日本語", addr)).toBe("日本");
   });
 });

@@ -7,6 +7,18 @@ export interface StoredRules {
   params: Rules;
 }
 
+/** Rules beyond the original five: their largest allowed value, and whether they must be whole numbers. */
+const OPTIONAL_RULES: Partial<Record<keyof Rules, { max: number; int?: boolean }>> = {
+  maxSwapsPerWeek: { max: 200, int: true },
+  maxTradeUsd: { max: 10_000_000 },
+  maxBuyAfterRisePct: { max: 10_000 },
+  maxTokenCount: { max: 500, int: true },
+  maxLongTailPct: { max: 100 },
+  minSolReserve: { max: 10_000 },
+  minLiquidityUsd: { max: 1_000_000_000 },
+  maxAuthorityPct: { max: 100 },
+};
+
 const RULE_KEYS: (keyof Rules)[] = ["maxSingleTokenPct", "minUsdcPct", "minTokenAgeDays", "maxTop10Pct", "maxExitCostPct"];
 
 /** Validate user-supplied rules. Each value is null (rule off) or a finite number in a sane range. */
@@ -20,18 +32,13 @@ export function parseRules(input: unknown): Rules | null {
     else if (typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= (k === "minTokenAgeDays" ? 3650 : 100)) out[k] = v;
     else return null;
   }
-  // habit rules are optional: absent means off, so older clients that do not send them keep working
-  const swaps = o.maxSwapsPerWeek;
-  if (swaps === null) out.maxSwapsPerWeek = null;
-  else if (swaps !== undefined) {
-    if (typeof swaps === "number" && Number.isInteger(swaps) && swaps >= 0 && swaps <= 200) out.maxSwapsPerWeek = swaps;
-    else return null;
-  }
-  const trade = o.maxTradeUsd;
-  if (trade === null) out.maxTradeUsd = null;
-  else if (trade !== undefined) {
-    if (typeof trade === "number" && Number.isFinite(trade) && trade >= 0 && trade <= 10_000_000) out.maxTradeUsd = trade;
-    else return null;
+  // every other rule is optional: absent means off, so older clients that do not send them keep working
+  for (const [k, spec] of Object.entries(OPTIONAL_RULES) as [keyof Rules, { max: number; int?: boolean }][]) {
+    const v = o[k];
+    if (v === undefined) continue;
+    if (v === null) { (out as unknown as Record<string, number | null>)[k] = null; continue; }
+    if (typeof v !== "number" || !Number.isFinite(v) || v < 0 || v > spec.max || (spec.int && !Number.isInteger(v))) return null;
+    (out as unknown as Record<string, number | null>)[k] = v;
   }
   return out;
 }

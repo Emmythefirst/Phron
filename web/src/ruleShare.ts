@@ -1,8 +1,5 @@
-import { RULE_LABEL, RULE_ORDER, type RuleUnit } from "./copy";
+import { RULE_CAP, RULE_INT, RULE_ORDER } from "./copy";
 import type { Rules } from "./types";
-
-/** The largest value each unit accepts: the same limits the server enforces. */
-export const RULE_MAX: Record<RuleUnit, number> = { "%": 100, days: 3650, swaps: 200, $: 1_000_000 };
 
 const toUrl = (s: string) => btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const fromUrl = (s: string) => atob(s.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - (s.length % 4)) % 4));
@@ -10,7 +7,8 @@ const fromUrl = (s: string) => atob(s.replace(/-/g, "+").replace(/_/g, "/") + "=
 /** A rule set as a short string for a link. Numbers and nulls only, so there is nothing personal in it. */
 export function encodeRules(rules: Rules): string {
   const o: Record<string, number | null> = {};
-  for (const k of RULE_ORDER) o[k] = rules[k] ?? null;
+  // only the rules that are on: an absent rule is off, which keeps the link short
+  for (const k of RULE_ORDER) if (rules[k] != null) o[k] = rules[k] as number;
   return toUrl(JSON.stringify(o));
 }
 
@@ -29,9 +27,8 @@ export function decodeRules(s: string | null | undefined): Rules | null {
     for (const k of RULE_ORDER) {
       const v = (o as Record<string, unknown>)[k];
       if (v === undefined || v === null) { out[k] = null; continue; }
-      const unit = RULE_LABEL[k].unit;
-      if (typeof v !== "number" || !Number.isFinite(v) || v < 0 || v > RULE_MAX[unit]) return null;
-      if (unit === "swaps" && !Number.isInteger(v)) return null;
+      if (typeof v !== "number" || !Number.isFinite(v) || v < 0 || v > RULE_CAP[k]) return null;
+      if (RULE_INT[k] && !Number.isInteger(v)) return null;
       out[k] = v; any = true;
     }
     return any ? (out as unknown as Rules) : null;

@@ -6,7 +6,7 @@ import { createPortal } from "react-dom";
  * Drag the handle down (or flick it) to close, press Escape, or tap outside. Focus moves in and returns on close,
  * Tab stays inside, and the page behind does not scroll. It stays mounted briefly after closing so the exit can play.
  */
-export function Sheet({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
+export function Sheet({ open, onClose, title, children, closeLabel = "Close" }: { open: boolean; onClose: () => void; title: string; children: ReactNode; closeLabel?: string }) {
   const [mounted, setMounted] = useState(open);
   const [on, setOn] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
@@ -74,7 +74,7 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
         <div className="sheet-grip" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}><i /></div>
         <div className="sheet-head">
           <h2 className="sec">{title}</h2>
-          <button className="linkbtn rt" style={{ minHeight: 44, minWidth: 44 }} onClick={onClose}>Close</button>
+          <button className="linkbtn rt" style={{ minHeight: 44, minWidth: 44 }} onClick={onClose}>{closeLabel}</button>
         </div>
         <div className="sheet-body">{children}</div>
       </div>

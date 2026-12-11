@@ -1,5 +1,5 @@
 /* Landing page. Real data only (see landingData.ts). Motion: the hero entrance, the week replay, and the sticky story. Nothing fades in on scroll. */
-#landing{background:#fff;color:var(--ink2)}
+#landing{background:var(--app-bg);color:var(--ink2)}
 .wrap{max-width:1200px;margin:0 auto;padding:0 24px}
 .ul{text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--line2)}
 .h2l{margin:0;max-width:720px;font-size:clamp(32px,4vw,44px);line-height:1.05;font-weight:500;letter-spacing:-.035em;color:var(--ink);text-wrap:balance}
@@ -11,7 +11,7 @@
 .ln-actions{margin-left:auto;display:flex;align-items:center;gap:8px}
 .btn.auto{width:auto}
 .btn-lg{height:48px;padding:0 20px}
-.btn-inv{background:#111;color:#fff}
+.btn-inv{background:var(--kept);color:var(--on-kept)}
 .btn-sm2{height:36px;padding:0 14px;font-size:13px;border-radius:10px}
 .flink{display:block;padding:6px 0;font-size:14px;line-height:20px;color:var(--sub);transition:color 150ms var(--std)}
 
@@ -25,7 +25,7 @@
 .actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:32px}
 .note-line{margin:20px 0 0;font-size:14px;line-height:20px;color:var(--sub)}
 
-.hstage{position:relative;background:#fff;border-radius:28px;box-shadow:var(--elev);padding:16px 24px 24px}
+.hstage{position:relative;background:var(--card);border-radius:28px;box-shadow:var(--elev);padding:16px 24px 24px}
 .hstage-top{display:flex;align-items:center;justify-content:space-between;min-height:40px}
 .lrings{display:block;margin:12px auto 0;max-width:100%;height:auto}
 .lseg{transition:stroke-dasharray 460ms var(--out)}
@@ -47,22 +47,22 @@
 .llegend{display:flex;flex-wrap:wrap;justify-content:center;gap:12px 24px}
 .lleg{display:flex;gap:8px}
 .ldot{flex:none;width:8px;height:8px;margin-top:6px;border-radius:50%}
-.lpanel{background:#fff;border-radius:16px;box-shadow:var(--elev);padding:16px}
+.lpanel{background:var(--card);border-radius:16px;box-shadow:var(--elev);padding:16px}
 .lpanel.flush{padding:0}
 .lrow{display:flex;align-items:center;gap:12px;min-height:56px;padding:12px 16px}
-.lrow+.lrow{border-top:1px solid #F0F0F0}
+.lrow+.lrow{border-top:1px solid var(--line)}
 .lrow.slim{min-height:40px;padding:6px 0}
 .lkept{margin:14px 0 10px;font-size:28px;line-height:32px;font-weight:500;letter-spacing:-.03em;color:var(--ink)}
 .lad{display:flex;align-items:center;gap:12px;min-height:40px}
 .lshare-head{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:12px}
 .sharebar{height:8px;margin-top:2px}
 .sharebar .fill{height:8px;border-radius:999px}
-.kvs{margin-top:12px;border-top:1px solid #F0F0F0}
+.kvs{margin-top:12px;border-top:1px solid var(--line)}
 .kv2{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:40px}
-.kv2+.kv2{border-top:1px solid #F0F0F0}
+.kv2+.kv2{border-top:1px solid var(--line)}
 .lnet{margin:6px 0 8px;font-size:36px;line-height:40px;font-weight:500;letter-spacing:-.035em;color:var(--ink)}
 .wrow{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:10px 0}
-.wrow+.wrow{border-top:1px solid #F0F0F0}
+.wrow+.wrow{border-top:1px solid var(--line)}
 .wtrack{grid-column:1 / -1;height:4px;margin-top:6px}
 .wtrack .fill{height:4px}
 
@@ -80,7 +80,7 @@
 .pane-rings{display:flex;flex-direction:column;align-items:center;gap:16px;padding:8px 0 16px}
 
 /* dark statement band */
-.band{background:#111;margin-top:96px;padding:112px 0}
+.band{background:var(--band);margin-top:96px;padding:112px 0}
 .band .h2l{color:#fff}
 .band-grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:64px;align-items:start}
 .band-list{list-style:none;margin:0;padding:0}
@@ -110,7 +110,7 @@
 
 /* closing call, footer */
 .cta-sec{padding-bottom:96px}
-.cta{display:flex;flex-wrap:wrap;align-items:center;gap:32px 64px;padding:56px;border-radius:32px;background:#111;color:#fff}
+.cta{display:flex;flex-wrap:wrap;align-items:center;gap:32px 64px;padding:56px;border-radius:32px;background:var(--band);color:#fff}
 .cta h2{flex:1 1 320px;margin:0;font-size:clamp(32px,4vw,48px);line-height:1.05;font-weight:500;letter-spacing:-.04em;color:#fff;text-wrap:balance}
 .cta h2 span{color:#A3A3A3}
 .cta-side{flex:1 1 280px;max-width:420px;display:flex;flex-direction:column;gap:20px}
@@ -138,8 +138,8 @@
 }
 @media (hover:hover) and (pointer:fine){
   .ln nav a:hover,.flink:hover{color:var(--ink)}
-  .btn-inv:hover{background:#333}
-  .faq summary:hover{color:#000}
+  .btn-inv:hover{background:var(--kept-h)}
+  .faq summary:hover{color:var(--ink)}
   .band-list li:hover{border-top-color:#fff}
   .how-step:hover{border-top-color:var(--ink)}
   .ul:hover{text-decoration-color:currentColor}
@@ -165,3 +165,8 @@
   .topband{border-radius:0 0 28px 28px}
 }
 @media (max-width:520px){.ln-actions .btn-ghost{display:none}.ln{gap:16px}}
+
+/* the landing page follows the theme like the rest of the app */
+html[data-theme="dark"] .topband{background:#131317}
+html[data-theme="dark"] .fitem.bad{background:#2B2210}
+html[data-theme="dark"] .band,html[data-theme="dark"] .cta{box-shadow:0 0 0 1px rgb(255 255 255 / .07)}

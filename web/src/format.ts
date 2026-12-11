@@ -49,6 +49,12 @@ export const RULE_RING: Record<RuleKey, Ring> = {
   maxExitCostPct: "exitReady",
   maxSwapsPerWeek: "habits",
   maxTradeUsd: "habits",
+  maxBuyAfterRisePct: "habits",
+  maxTokenCount: "allocation",
+  maxLongTailPct: "allocation",
+  minSolReserve: "exitReady",
+  minLiquidityUsd: "exposure",
+  maxAuthorityPct: "exposure",
 };
 
 const TOKEN_TINTS: [string, string][] = [
@@ -66,6 +72,17 @@ export function initial(symbol: string | null): string {
   const s = (symbol ?? "?").replace(/^[^\p{L}\p{N}]+/u, "");
   const first = s ? [...s][0] : "?";
   return first.toUpperCase();
+}
+
+/**
+ * One or two letters for an avatar. A name gives its first two letters (Emmy gives EM), or the first letters of its
+ * first two words (Jo Dane gives JD). With no name it is the first two characters of the address (6R).
+ */
+export function initials(name: string | null | undefined, address: string): string {
+  const words = (name ?? "").trim().split(/\s+/).map((w) => w.replace(/^[^\p{L}\p{N}]+/u, "")).filter(Boolean);
+  if (words.length >= 2) return ([...words[0]][0] + [...words[1]][0]).toUpperCase();
+  if (words.length === 1) return [...words[0]].slice(0, 2).join("").toUpperCase();
+  return address.slice(0, 2).toUpperCase();
 }
 
 export const SOLANA_ADDRESS = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;

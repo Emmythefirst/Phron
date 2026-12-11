@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState
 import { go, type Route } from "../router";
 import { useStore } from "../store";
 import { activeRings } from "../metrics";
-import { RING_COLOR, RING_NAME, RULE_RING, ago, initial, safeLogo, short, tint, weekday } from "../format";
+import { RING_COLOR, RING_NAME, RULE_RING, ago, initial, initials, safeLogo, short, tint, weekday } from "../format";
 import type { Attribution, DayStatus, Review, Ring } from "../types";
 
 /* ---------- icons (same 20px stroke set as the design) ---------- */
@@ -31,37 +31,20 @@ export const Logo = ({ size = 22 }: { size?: number }) => (
 
 /* ---------- chrome ---------- */
 export function Top({ back }: { back?: { to: string; label: string } }) {
-  const { address, isSample, leave, load, reload } = useStore();
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const off = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
-    document.addEventListener("mousedown", off);
-    document.addEventListener("keydown", esc);
-    return () => { document.removeEventListener("mousedown", off); document.removeEventListener("keydown", esc); };
-  }, [open]);
+  const { address, load, reload, nicks } = useStore();
   return (
     <>
-    <div className="top" style={back ? { paddingTop: 8 } : undefined} ref={ref}>
+    <div className="top" style={back ? { paddingTop: 8 } : undefined}>
       {back ? (
         <a className="back" href={`#${back.to}`}>{Icon.back()}{back.label}</a>
       ) : (
-        <div className="brand"><Logo />Phron</div>
+        <a className="brand" href="#/" aria-label="Phron, back to the home page"><Logo />Phron</a>
       )}
       {address && (
-        <button className="addr" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-          <span className="dot" />
-          <span className="mono">{isSample ? "Sample " : ""}{short(address)}</span>
-        </button>
-      )}
-      {open && (
-        <div className="menu" role="menu">
-          <a role="menuitem" href="#/you" onClick={() => setOpen(false)}>Your profile</a>
-          <a role="menuitem" href="#/digest" onClick={() => setOpen(false)}>Weekly review</a>
-          <button role="menuitem" onClick={() => { setOpen(false); leave(); }}>Use a different wallet</button>
-        </div>
+        // who you are looking at, shown for orientation only: the You tab is where it is managed
+        <span className="addr-id" role="img" aria-label={`Viewing ${nicks[address] ?? short(address)}`}>
+          <Avatar address={address} label={nicks[address]} size={40} />
+        </span>
       )}
     </div>
     {load.status === "ready" && load.error && (
@@ -229,14 +212,14 @@ export function Spark({ values, w = 72, h = 24 }: { values: number[]; w?: number
 
 const AVATAR_HUES = [8, 22, 38, 52, 150, 168, 190, 205, 215];
 /** A calm, deterministic picture for a wallet: two hues chosen from its address, never violet. */
-export function Avatar({ address, label, size = 44 }: { address: string; label?: string; size?: number }) {
+export function Avatar({ address, label, size = 44 }: { address: string; label?: string | null; size?: number }) {
   let h = 0;
   for (let i = 0; i < address.length; i++) h = (h * 31 + address.charCodeAt(i)) >>> 0;
   const a = AVATAR_HUES[h % AVATAR_HUES.length], b = AVATAR_HUES[(h >>> 8) % AVATAR_HUES.length];
-  const text = (label ?? address).replace(/^[^\p{L}\p{N}]+/u, "");
+  const text = initials(label, address);
   return (
-    <span className="avatar" aria-hidden="true" style={{ width: size, height: size, fontSize: Math.round(size * 0.4), background: `linear-gradient(135deg, hsl(${a} 70% 62%), hsl(${b} 65% 48%))` }}>
-      {([...text][0] ?? "?").toUpperCase()}
+    <span className="avatar" aria-hidden="true" style={{ width: size, height: size, fontSize: Math.round(size * (text.length > 1 ? 0.36 : 0.42)), background: `linear-gradient(135deg, hsl(${a} 70% 62%), hsl(${b} 65% 48%))` }}>
+      {text}
     </span>
   );
 }

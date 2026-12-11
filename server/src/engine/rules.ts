@@ -13,6 +13,18 @@ export interface Rules {
   maxSwapsPerWeek?: number | null;
   /** habits (optional: absent or null = off). No single swap larger than this many dollars in a day. */
   maxTradeUsd?: number | null;
+  /** habits (optional). No buying a long-tail token that rose more than this percent the day before. */
+  maxBuyAfterRisePct?: number | null;
+  /** allocation (optional). Hold at most this many long-tail tokens worth at least one dollar. */
+  maxTokenCount?: number | null;
+  /** allocation (optional). At most this share of the wallet in long-tail tokens in total. */
+  maxLongTailPct?: number | null;
+  /** exit-ready (optional). Keep at least this much SOL for fees. */
+  minSolReserve?: number | null;
+  /** exposure (optional). A token's biggest pool must hold at least this many dollars. */
+  minLiquidityUsd?: number | null;
+  /** exposure (optional). At most this share of the wallet in tokens whose creator can still mint or freeze. */
+  maxAuthorityPct?: number | null;
 }
 
 export const PRESETS: Record<"careful" | "balanced" | "bold", Rules> = {
@@ -26,6 +38,10 @@ export interface TokenFacts {
   ageDays?: number | null;
   top10Pct?: number | null;
   exitCostPct?: number | null;
+  /** dollars in the token's biggest pool */
+  liquidityUsd?: number | null;
+  /** true when the creator can still mint or freeze the token; null = unknown */
+  authoritySet?: boolean | null;
 }
 
 export interface RuleCheck {
@@ -55,14 +71,44 @@ export function evaluateDay(snap: Snapshot, rules: Rules, facts: Record<string, 
     }
   }
   if (rules.minUsdcPct != null) {
-    const usdc = priced.filter((h) => normMint(h.token) === USDC_MINT).reduce((s, h) => s + h.balance * h.priceUsd!, 0);
+    // every stablecoin counts toward the cushion, not only USDC
+    const usdc = priced.filter((h) => kindOf(h.token) === "stable").reduce((s, h) => s + h.balance * h.priceUsd!, 0);
     const pct = (usdc / total) * 100;
     out.push({ rule: "minUsdcPct", ring: "allocation", status: pct < rules.minUsdcPct ? "breach" : "ok", value: pct, limit: rules.minUsdcPct });
+  }
+
+  if (rules.maxTokenCount != null) {
+    const n = longTail.filter((h) => h.balance * h.priceUsd! >= 1).length;
+    out.push({ rule: "maxTokenCount", ring: "allocation", status: n > rules.maxTokenCount ? "breach" : "ok", value: n, limit: rules.maxTokenCount });
+  }
+  if (rules.maxLongTailPct != null) {
+    const share = (longTail.reduce((s, h) => s + h.balance * h.priceUsd!, 0) / total) * 100;
+    out.push({ rule: "maxLongTailPct", ring: "allocation", status: share > rules.maxLongTailPct ? "breach" : "ok", value: share, limit: rules.maxLongTailPct });
+  }
+  if (rules.minSolReserve != null) {
+    const sol = snap.holdings.filter((h) => kindOf(h.token) === "sol").reduce((s, h) => s + h.balance, 0);
+    out.push({ rule: "minSolReserve", ring: "exitReady", status: sol < rules.minSolReserve ? "breach" : "ok", value: sol, limit: rules.minSolReserve });
+  }
+  if (rules.maxAuthorityPct != null) {
+    const known = longTail.filter((h) => facts[normMint(h.token)]?.authoritySet != null);
+    if (known.length === 0) out.push({ rule: "maxAuthorityPct", ring: "exposure", status: "unknown", value: null, limit: rules.maxAuthorityPct });
+    else {
+      const risky = known.filter((h) => facts[normMint(h.token)]?.authoritySet === true).reduce((s, h) => s + h.balance * h.priceUsd!, 0);
+      const share = (risky / total) * 100;
+      out.push({ rule: "maxAuthorityPct", ring: "exposure", status: share > rules.maxAuthorityPct ? "breach" : "ok", value: share, limit: rules.maxAuthorityPct });
+    }
   }
 
   for (const h of longTail) {
     const t = normMint(h.token);
     const f = facts[t] ?? {};
+    if (rules.minLiquidityUsd != null) {
+      out.push({
+        rule: "minLiquidityUsd", ring: "exposure", token: t, limit: rules.minLiquidityUsd,
+        value: f.liquidityUsd ?? null,
+        status: f.liquidityUsd == null ? "unknown" : f.liquidityUsd < rules.minLiquidityUsd ? "breach" : "ok",
+      });
+    }
     if (rules.minTokenAgeDays != null) {
       out.push({
         rule: "minTokenAgeDays", ring: "exposure", token: t, limit: rules.minTokenAgeDays,
@@ -96,7 +142,7 @@ const DAY_S = 86400;
  *  - maxSwapsPerWeek: swaps in the 7 days up to endTs.
  *  - maxTradeUsd: the largest single swap in the 24 hours up to endTs. A quiet day keeps the rule.
  */
-export function evaluateHabits(swaps: Swap[], rules: Rules, endTs: number, historyStart: number): RuleCheck[] {
+export function evaluateHabits(swaps: Swap[], rules: Rules, endTs: number, historyStart: number, riseOf: (s: Swap) => number | null = () => null): RuleCheck[] {
   const out: RuleCheck[] = [];
   if (rules.maxSwapsPerWeek != null) {
     const limit = rules.maxSwapsPerWeek;
@@ -121,6 +167,20 @@ export function evaluateHabits(swaps: Swap[], rules: Rules, endTs: number, histo
           const big = Math.max(...sizes);
           out.push({ rule: "maxTradeUsd", ring: "habits", status: big > limit ? "breach" : "ok", value: big, limit });
         }
+      }
+    }
+  }
+  if (rules.maxBuyAfterRisePct != null) {
+    const limit = rules.maxBuyAfterRisePct;
+    const from = endTs - DAY_S;
+    if (from < historyStart) out.push({ rule: "maxBuyAfterRisePct", ring: "habits", status: "unknown", value: null, limit });
+    else {
+      // riseOf is null for a swap that is not a buy of a long-tail token with price history: those are left out, not guessed
+      const rises = swaps.filter((s) => s.ts > from && s.ts <= endTs).map(riseOf).filter((n): n is number => n != null);
+      if (rises.length === 0) out.push({ rule: "maxBuyAfterRisePct", ring: "habits", status: "ok", value: 0, limit });
+      else {
+        const worst = Math.max(...rises);
+        out.push({ rule: "maxBuyAfterRisePct", ring: "habits", status: worst > limit ? "breach" : "ok", value: worst, limit });
       }
     }
   }

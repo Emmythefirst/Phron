@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { api } from "../api";
 import { Credit, Disclaimer, Gate, Top } from "../components/ui";
-import { CORE_RULES, HABIT_RULES, RULE_LABEL, RULE_ORDER, fmtRule, limitText, type RuleUnit } from "../copy";
+import { CORE_RULES, RULE_CAP, RULE_GROUPS, RULE_INT, RULE_LABEL, RULE_ORDER, limitText, type RuleUnit } from "../copy";
 import { pct } from "../format";
 import { useStore } from "../store";
 import { Sheet } from "../components/Sheet";
@@ -13,12 +13,15 @@ export default function RulesScreen({ shared }: { shared?: string }) {
   return <Gate>{(r) => <View r={r} shared={shared} />}</Gate>;
 }
 
-const DEFAULTS: Record<RuleKey, number> = { maxSingleTokenPct: 20, minUsdcPct: 5, minTokenAgeDays: 7, maxTop10Pct: 50, maxExitCostPct: 5, maxSwapsPerWeek: 5, maxTradeUsd: 250 };
-/** Presets describe the five holding rules only. */
+const DEFAULTS: Record<RuleKey, number> = {
+  maxSingleTokenPct: 20, minUsdcPct: 5, minTokenAgeDays: 7, maxTop10Pct: 50, maxExitCostPct: 5,
+  maxSwapsPerWeek: 5, maxTradeUsd: 250, maxBuyAfterRisePct: 50,
+  maxTokenCount: 8, maxLongTailPct: 60, minSolReserve: 0.05, minLiquidityUsd: 50_000, maxAuthorityPct: 25,
+};
+/** Presets describe the five original rules only; every other rule keeps the setting you chose. */
 const sameCore = (a: Rules, b: Rules) => CORE_RULES.every((k) => (a[k] ?? null) === (b[k] ?? null));
 const same = (a: Rules, b: Rules) => RULE_ORDER.every((k) => (a[k] ?? null) === (b[k] ?? null));
-const MAX: Record<RuleUnit, number> = { "%": 100, days: 3650, swaps: 200, $: 1_000_000 };
-const UNIT_LABEL: Record<RuleUnit, string> = { "%": "%", days: "days", swaps: "swaps", $: "USD" };
+const UNIT_LABEL: Record<RuleUnit, string> = { "%": "%", days: "days", swaps: "swaps", $: "USD", tokens: "tokens", SOL: "SOL" };
 
 function View({ r, shared }: { r: Review; shared?: string }) {
   const { address, isOwner, ensureSession, reload, say, previewPreset } = useStore();
@@ -43,7 +46,8 @@ function View({ r, shared }: { r: Review; shared?: string }) {
   const pickPreset = (name: string) => {
     if (!presets?.[name]) return;
     // a preset sets the five holding rules; the habit rules you chose stay as they are
-    setRules({ ...presets[name], maxSwapsPerWeek: rules.maxSwapsPerWeek ?? null, maxTradeUsd: rules.maxTradeUsd ?? null });
+    const extras = Object.fromEntries(RULE_ORDER.filter((k) => !CORE_RULES.includes(k)).map((k) => [k, rules[k] ?? null]));
+    setRules({ ...presets[name], ...extras });
     if (!isOwner) previewPreset(name); // look around without signing in
   };
   const set = (k: RuleKey, v: number | null) => setRules((p) => ({ ...p, [k]: v }));
@@ -51,13 +55,13 @@ function View({ r, shared }: { r: Review; shared?: string }) {
     const meta = RULE_LABEL[k];
     const v = rules[k] ?? null;
     const on = v != null;
-    const max = MAX[meta.unit];
+    const max = RULE_CAP[k];
     return (
       <div key={k} className="row" style={{ minHeight: 62 }}>
         <a className="grow1 rule-link" href={`#/rules/${k}`}><div className="rt">{meta.name}</div><div className="rs">{meta.help}. See its history</div></a>
         <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
-          <input className="rowinput" type="number" inputMode="decimal" min={0} max={max} value={on ? v : ""} disabled={!on} aria-label={`${meta.name} limit in ${UNIT_LABEL[meta.unit]}`}
-            onChange={(e) => { const n = Number(e.target.value); if (e.target.value !== "" && Number.isFinite(n)) set(k, Math.max(0, Math.min(max, meta.unit === "swaps" ? Math.round(n) : n))); }} />
+          <input className="rowinput" style={{ width: Math.min(150, Math.max(72, 30 + String(v ?? "").length * 11)) }} type="number" inputMode="decimal" min={0} max={max} value={on ? v : ""} disabled={!on} aria-label={`${meta.name} limit in ${UNIT_LABEL[meta.unit]}`}
+            onChange={(e) => { const n = Number(e.target.value); if (e.target.value !== "" && Number.isFinite(n)) set(k, Math.max(0, Math.min(max, RULE_INT[k] ? Math.round(n) : n))); }} />
           <span className="rs" style={{ width: 36 }}>{UNIT_LABEL[meta.unit]}</span>
         </div>
         <button className={on ? "sw on" : "sw"} role="switch" aria-checked={on} aria-label={`${meta.name} on or off`} onClick={() => set(k, on ? null : DEFAULTS[k])} />
@@ -69,8 +73,8 @@ function View({ r, shared }: { r: Review; shared?: string }) {
     setSaving(true); setErr(null);
     try {
       const s = await ensureSession();
-      const habitsOn = rules.maxSwapsPerWeek != null || rules.maxTradeUsd != null;
-      const preset = !habitsOn && presets && Object.keys(presets).find((k) => sameCore(presets[k], rules));
+      const extrasOn = RULE_ORDER.some((k) => !CORE_RULES.includes(k) && rules[k] != null);
+      const preset = !extrasOn && presets && Object.keys(presets).find((k) => sameCore(presets[k], rules));
       await api.setRules(address!, s.token, preset ? { preset } : { params: rules });
       previewPreset(null);
       setSaved(rules);
@@ -125,12 +129,13 @@ function View({ r, shared }: { r: Review; shared?: string }) {
           </section>
         )}
 
-        <h2 className="sec" style={{ margin: "20px 0 8px" }}>What you hold</h2>
-        <div className="panel">{CORE_RULES.map(row)}</div>
-
-        <h2 className="sec" style={{ margin: "24px 0 4px" }}>How you trade</h2>
-        <p className="cap" style={{ margin: "0 0 8px" }}>Habit rules look at what you do, not what you hold. They are off until you switch one on, and they add a fourth ring to Home.</p>
-        <div className="panel">{HABIT_RULES.map(row)}</div>
+        {RULE_GROUPS.map((g, gi) => (
+          <section key={g.title}>
+            <h2 className="sec" style={{ margin: gi === 0 ? "20px 0 8px" : "24px 0 4px" }}>{g.title}</h2>
+            {g.note && <p className="cap" style={{ margin: "0 0 8px" }}>{g.note}</p>}
+            <div className="panel">{g.rules.map(row)}</div>
+          </section>
+        ))}
         </div>
         <div className="col-r-rules">
         {sug && sug.candidates.length > 0 && single != null && (

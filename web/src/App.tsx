@@ -12,6 +12,7 @@ import RulesScreen from "./screens/Rules";
 import EmailScreen from "./screens/Email";
 import Digest from "./screens/Digest";
 import Landing from "./screens/Landing";
+import Prompts from "./components/Prompts";
 import { lazy, Suspense } from "react";
 import { useStore } from "./store";
 import { applyTheme, useTheme } from "./hooks";
@@ -22,8 +23,8 @@ export default function App() {
   const route = useRoute();
   const { address, toast, say } = useStore();
   const theme = useTheme();
-  // the marketing page is always light; the app follows the saved choice
-  useEffect(() => { applyTheme(route.name === "landing" ? "light" : theme.resolved); }, [route.name, theme.resolved]);
+  // one theme for the whole site, the landing page included
+  useEffect(() => { applyTheme(theme.resolved); }, [theme.resolved]);
   if (import.meta.env.DEV) (window as unknown as { __phronSay?: (m: string) => void }).__phronSay = say; // dev-only test handle
   const dev = DataToggle ? <Suspense fallback={null}><DataToggle /></Suspense> : null;
   if (route.name === "landing") return <><Landing />{dev}<Toast text={toast} /></>;
@@ -44,6 +45,7 @@ export default function App() {
         {screen === "digest" && <Digest week={route.name === "digest" ? route.week : undefined} />}
       </Screen>
       {address && screen !== "connect" && <TabBar route={route} />}
+      {address && screen !== "connect" && <Prompts route={route} />}
       {dev}
       <Toast text={toast} />
     </div>

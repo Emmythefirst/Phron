@@ -60,11 +60,28 @@ export function applyMode(r: Review, mode: DataMode): Review {
     const n = c.dayTs.length;
     const swapDays = Array.from({ length: n }, (_, i) => (i < 6 ? "unknown" : i < n - 3 ? "ok" : "breach")) as ("ok" | "breach" | "unknown")[];
     const tradeDays = Array.from({ length: n }, (_, i) => (i < n - 2 ? "ok" : "breach")) as ("ok" | "breach" | "unknown")[];
-    c.rules = { ...c.rules, maxSwapsPerWeek: 5, maxTradeUsd: 250 };
+    c.rules = { ...c.rules, maxSwapsPerWeek: 5, maxTradeUsd: 250, maxBuyAfterRisePct: 50, maxTokenCount: 8, maxLongTailPct: 60, minSolReserve: 0.05, minLiquidityUsd: 50000, maxAuthorityPct: 25 };
+    const extra = (rule: "maxBuyAfterRisePct" | "maxTokenCount" | "maxLongTailPct" | "minSolReserve" | "minLiquidityUsd" | "maxAuthorityPct", last: "ok" | "breach" | "unknown", value: number) => {
+      const days = Array.from({ length: n }, (_, i) => (i === n - 1 ? last : i < n - 5 && rule === "minLiquidityUsd" ? "unknown" : "ok")) as ("ok" | "breach" | "unknown")[];
+      c.ruleHistories.push({ rule, days, breachDays: days.filter((d) => d === "breach").length, evaluatedDays: days.filter((d) => d !== "unknown").length });
+      (c.ruleSeries ??= {})[rule] = days.map((d, i) => (d === "unknown" ? null : i === n - 1 ? value : value * 0.5));
+    };
     c.ruleHistories = [
       ...c.ruleHistories,
       { rule: "maxSwapsPerWeek", days: swapDays, breachDays: swapDays.filter((d) => d === "breach").length, evaluatedDays: swapDays.filter((d) => d !== "unknown").length },
       { rule: "maxTradeUsd", days: tradeDays, breachDays: tradeDays.filter((d) => d === "breach").length, evaluatedDays: n },
+    ];
+    extra("maxBuyAfterRisePct", "breach", 120); extra("maxTokenCount", "breach", 11); extra("maxLongTailPct", "ok", 40);
+    extra("minSolReserve", "breach", 0.012); extra("minLiquidityUsd", "breach", 8000); extra("maxAuthorityPct", "breach", 55);
+    c.today = [
+      ...c.today,
+      { rule: "maxSwapsPerWeek", ring: "habits", status: "breach", value: 21, limit: 5 },
+      { rule: "maxTradeUsd", ring: "habits", status: "breach", value: 997, limit: 250 },
+      { rule: "maxBuyAfterRisePct", ring: "habits", status: "breach", value: 120, limit: 50 },
+      { rule: "maxTokenCount", ring: "allocation", status: "breach", value: 11, limit: 8 },
+      { rule: "minSolReserve", ring: "exitReady", status: "breach", value: 0.012, limit: 0.05 },
+      { rule: "minLiquidityUsd", ring: "exposure", status: "breach", value: 8000, limit: 50000, token: c.now.holdings[0]?.token },
+      { rule: "maxAuthorityPct", ring: "exposure", status: "breach", value: 55, limit: 25 },
     ];
     c.ruleSeries = {
       ...(c.ruleSeries ?? {}),

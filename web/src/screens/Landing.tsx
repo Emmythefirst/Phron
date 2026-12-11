@@ -49,11 +49,11 @@ function LiveRings({ shown, size }: { shown: number; size: number }) {
       {RINGS.map((ring, ri) =>
         SNAP.rings[ring].map((s: Day, i: number) => {
           const on = i < shown;
-          const color = s === "ok" ? RING_COLOR[ring] : s === "breach" ? "#FFD3CE" : "#D9D9DD";
+          const color = s === "ok" ? RING_COLOR[ring] : s === "breach" ? "var(--breach)" : "var(--unknown)";
           const common = { cx: 74, cy: 74, r: RADIUS[ring], fill: "none", pathLength: 70, strokeDashoffset: -10 * i, transform: "rotate(-90 74 74)" };
           return (
             <g key={ring + i}>
-              <circle {...common} stroke="#ECECE8" strokeWidth={9} strokeDasharray="8.6 61.4" />
+              <circle {...common} style={{ stroke: "var(--surface2)" }} strokeWidth={9} strokeDasharray="8.6 61.4" />
               <circle {...common} className="lseg" strokeWidth={s === "unknown" ? 3 : 9} strokeDasharray={on ? "8.6 61.4" : "0 70"} style={{ stroke: color, transitionDelay: on ? `${ri * 70}ms` : "0ms" }} />
             </g>
           );
@@ -126,7 +126,7 @@ function HeroScene() {
 
 /* ---------- the story: five steps drive one sticky stage ---------- */
 const STEPS = [
-  { t: "You write the limits.", d: "Five numbers: the most one token may take, a USDC floor, token age, top-10 holders and exit cost. Move one and see what it would have meant." },
+  { t: "You write the limits.", d: "Five numbers: the most one token may take, a stablecoin floor, token age, top-10 holders and exit cost. Move one and see what it would have meant." },
   { t: "Phron counts every day against them.", d: "Three rings, one segment a day. Black or blue is kept, pink is broken, grey is a day it could not check, never a guess." },
   { t: "It names a break the day it happens.", d: "Today this wallet is 98.6% one token against a 20% limit, and two of its tokens have no sell route at all." },
   { t: "It prices the way out.", d: "A Jupiter quote at the size you would sell, so paper value is never mistaken for money you can take out." },
@@ -147,7 +147,7 @@ function LimitsPanel() {
       </div>
       <div className="lkept"><span className="num">{kept} of {c.of}</span> days kept</div>
       <div className="track" style={{ height: 6 }}>
-        <div className="fill" style={{ height: 6, width: "100%", background: "#111", transform: `scaleX(${kept / c.of})`, transition: "transform 320ms var(--out)" }} />
+        <div className="fill" style={{ height: 6, width: "100%", background: "var(--kept)", transform: `scaleX(${kept / c.of})`, transition: "transform 320ms var(--out)" }} />
       </div>
       <p className="cap" style={{ margin: "10px 0 0" }}>Over the {c.of} days Phron looked at. This describes the past. It is not advice on where to set it.</p>
     </div>
@@ -191,7 +191,7 @@ function ExitPane() {
           {SNAP.exits.map((e, i) => (
             <div key={e.fraction} className="lad">
               <span className="num rt" style={{ fontWeight: 400, minWidth: 48 }}>{usd(e.paper)}</span>
-              <div className="track grow1"><div className="fill gr" style={{ width: `${Math.max(5, (e.cost / 2) * 100)}%`, background: i === SNAP.exits.length - 1 ? "#111" : "#0070E0", animationDelay: `${120 + i * 90}ms` }} /></div>
+              <div className="track grow1"><div className="fill gr" style={{ width: `${Math.max(5, (e.cost / 2) * 100)}%`, background: i === SNAP.exits.length - 1 ? "var(--kept)" : "var(--blue)", animationDelay: `${120 + i * 90}ms` }} /></div>
               <span className="num rt" style={{ minWidth: 44, textAlign: "right" }}>{pct(e.cost)}</span>
             </div>
           ))}
@@ -201,8 +201,8 @@ function ExitPane() {
       <div className="lpanel">
         <div className="lshare-head"><span className="rt">Trim to your limit</span><span className="num rt">{pct(s.shareBefore, 0)} to {pct(s.shareAfter, 0)}</span></div>
         <div className="track sharebar">
-          <div className="fill" style={{ width: "100%", background: "#D4D4D8", transform: `scaleX(${s.shareBefore / 100})` }} />
-          <div className="fill gr" style={{ width: "100%", background: "#0070E0", transform: `scaleX(${s.shareAfter / 100})`, animationDelay: "160ms" }} />
+          <div className="fill" style={{ width: "100%", background: "var(--line2)", transform: `scaleX(${s.shareBefore / 100})` }} />
+          <div className="fill gr" style={{ width: "100%", background: "var(--blue)", transform: `scaleX(${s.shareAfter / 100})`, animationDelay: "160ms" }} />
           <span className="tick" style={{ left: `${limit}%`, top: -4, height: 14 }} />
         </div>
         <div className="cap" style={{ marginTop: 6 }}>Your limit is {limit}%, marked by the tick.</div>
@@ -239,8 +239,8 @@ function WeekPane() {
         {rows.map(([k, v], i) => (
           <div key={k} className="wrow">
             <span className="rt" style={{ fontWeight: 400, color: "var(--ink2)" }}>{k}</span>
-            <span className="num rt" style={{ color: v > 0 ? "#0E7A2F" : "#111" }}>{usd(v, { sign: true, cents: true })}</span>
-            <div className="track wtrack"><div className="fill gr" style={{ width: `${Math.max(1, (Math.abs(v) / max) * 100)}%`, background: v > 0 ? "#15B042" : "#333", animationDelay: `${100 + i * 90}ms` }} /></div>
+            <span className="num rt" style={{ color: v > 0 ? "var(--ok-ink)" : "var(--ink)" }}>{usd(v, { sign: true, cents: true })}</span>
+            <div className="track wtrack"><div className="fill gr" style={{ width: `${Math.max(1, (Math.abs(v) / max) * 100)}%`, background: v > 0 ? "var(--ok-ink)" : "var(--kept)", animationDelay: `${100 + i * 90}ms` }} /></div>
           </div>
         ))}
         <p className="cap" style={{ margin: "10px 0 0" }}>Hindsight, not advice. This compares what happened with simply holding. It does not say what to do next.</p>

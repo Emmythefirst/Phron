@@ -6,7 +6,7 @@ import { useStore } from "../store";
 import { useTheme, type ThemePref } from "../hooks";
 
 export default function You() {
-  const { address, isSample, isOwner, wallets, nicks, setNick, open, forget, signOutSession, clearDevice, review, say } = useStore();
+  const { address, isSample, isOwner, wallets, nicks, setNick, open, forget, signOutSession, clearDevice, review, say, startTour } = useStore();
   const theme = useTheme();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
@@ -86,7 +86,7 @@ export default function You() {
                   <button key={id} className={theme.pref === id ? "on" : ""} aria-pressed={theme.pref === id} onClick={() => theme.set(id)}>{label}</button>
                 ))}
               </div>
-              <p className="cap" style={{ margin: "8px 0 0" }}>Auto follows your device. The home page stays light.</p>
+              <p className="cap" style={{ margin: "8px 0 0" }}>Auto follows your device. It applies everywhere, including the home page.</p>
             </section>
 
             <section className="in" style={{ ["--i" as string]: 2 }}>
@@ -113,6 +113,7 @@ export default function You() {
               <h2 className="sec" style={{ marginBottom: 8 }}>About</h2>
               <div className="panel">
                 <a className="row" href="https://github.com/Emmythefirst/Phron#readme" target="_blank" rel="noopener noreferrer" style={{ minHeight: 56 }}><div className="grow1"><div className="rt">How Phron counts a rule-day</div><div className="rs">The method and the data sources, on GitHub</div></div></a>
+                <button className="row rowbtn" onClick={() => { startTour(); go("/home"); }}><div className="grow1"><div className="rt">Replay the tour</div><div className="rs">A short walk through the four tabs</div></div></button>
               </div>
               <Credit show={["data", "quotes"]} note="Balances, prices and holder data." />
               <Disclaimer />

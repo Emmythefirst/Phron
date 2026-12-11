@@ -7,6 +7,8 @@ export interface TokenIndicators {
   mintAuthoritySet: boolean | null;
   freezeAuthoritySet: boolean | null;
   firstPoolCreatedAt: number | null; // unix seconds
+  /** dollars in the token's biggest pool; null = unknown */
+  liquidityUsd: number | null;
 }
 
 const cache = new Map<string, { at: number; v: TokenIndicators }>();
@@ -17,7 +19,7 @@ const authority = (v: unknown): boolean | null => (v == null ? null : String(v).
 export async function tokenIndicators(mint: string): Promise<TokenIndicators> {
   const hit = cache.get(mint);
   if (hit && Date.now() - hit.at < 30 * 60 * 1000) return hit.v;
-  const v: TokenIndicators = { top10Pct: null, holderCount: null, mintAuthoritySet: null, freezeAuthoritySet: null, firstPoolCreatedAt: null };
+  const v: TokenIndicators = { top10Pct: null, holderCount: null, mintAuthoritySet: null, freezeAuthoritySet: null, firstPoolCreatedAt: null, liquidityUsd: null };
   const [info, pools] = await Promise.allSettled([
     cgGet(`/onchain/networks/solana/tokens/${mint}/info`),
     cgGet(`/onchain/networks/solana/tokens/${mint}/pools`, { page: 1 }),
@@ -35,6 +37,8 @@ export async function tokenIndicators(mint: string): Promise<TokenIndicators> {
       .map((p: any) => Date.parse(p.attributes?.pool_created_at))
       .filter((n: number) => Number.isFinite(n));
     if (times.length) v.firstPoolCreatedAt = Math.floor(Math.min(...times) / 1000);
+    const liq = (pools.value.data ?? []).map((p: any) => Number(p.attributes?.reserve_in_usd)).filter((n: number) => Number.isFinite(n) && n >= 0);
+    if (liq.length) v.liquidityUsd = Math.max(...liq);
   }
   cache.set(mint, { at: Date.now(), v });
   return v;

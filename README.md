@@ -18,18 +18,21 @@ Built for the **CoinGecko x Superteam "Long Tail" hackathon**, Consumer Apps tra
 
 ## What it does
 
-- **Rule rings.** Three rings, one segment per day: *Allocation* (largest single token, USDC floor), *Exposure* (token age, top-10 holder share) and *Exit-ready* (what it costs to sell a whole position). Days Phron cannot check stay grey. An unknown is never counted as a breach.
+- **Rule rings.** Three rings, one segment per day: *Allocation* (largest single token, stablecoin floor), *Exposure* (token age, top-10 holder share) and *Exit-ready* (what it costs to sell a whole position). Days Phron cannot check stay grey. An unknown is never counted as a breach.
+- **Thirteen rules, all yours to switch on.** Beyond the original five: the most long-tail tokens you hold and their total share, a SOL reserve for fees, a minimum pool liquidity, and a cap on wallet share in tokens whose creator can still mint or freeze. Each is an observed fact checked against your own limit, never a safety rating. Rules that need today's token facts (liquidity, creator control, exit cost) are unknown for earlier days rather than guessed.
 - **"Can I sell this?"** Every token gets Jupiter quotes at 25%, 50% and 100% of the position. When there is no route, Phron says so and treats the paper value as not exit value. A token that has not traded for years is flagged as a stale price.
 - **A weekly review that adds up.** Start value, deposits, and holdings reach today's total, with the identity checked in tests. Trading is split into "if you had changed nothing", "your trades before costs" and swap costs, and labelled hindsight. Locked-in and on-paper results are shown separately.
 - **Options, not advice.** For a rule breach Phron shows trim, sell half and sell all, each with the quote, the exit cost and which rules would change. If you choose one, the server builds an unsigned Jupiter swap, simulates it, and your own wallet approves it. Leaving it as it is is always an option.
 - **Plain-words summary.** Claude Haiku rewrites the already-calculated numbers into a few sentences. The text is rejected and replaced by a deterministic template if it contains any number that is not in the verified facts, or advice words such as "should", "safe" or "recommend".
 - **Email.** A weekly review and at most one rule-break alert a day, through Resend.
-- **Habit rules.** Two optional rules that look at what you do, not what you hold: a cap on swaps in any seven days and a cap on the size of a single swap. They add a fourth ring, *Habits*. Days whose window reaches back past the history Phron has stay unknown.
+- **Habit rules.** Three optional rules that look at what you do, not what you hold: a cap on swaps in any seven days, a cap on the size of a single swap, and no buying a token that jumped the day before. They add a fourth ring, *Habits*. Days whose window reaches back past the history Phron has stay unknown.
 - **Your history, not just today.** A scrubber and calendar let you look back over eight weeks, tap any day to see how each rule did, and play the weeks back. Insights turns the history into a weekly reflection, a weekday pattern and your strongest and weakest rule, all plain arithmetic with no AI guesswork.
 - **Rule library and shareable rule sets.** Add any rule from the library, and copy a link to your rules. Whoever opens it sees exactly what it contains and chooses whether to use it; every value is validated, and a set is only numbers, never a wallet.
 - **A shareable week.** One image of your rule-days and rings, with no balances and no address.
 - **Charts.** Paper value over time with an "if you sold it all today" marker, and a price chart for each token that is trading now. A token that has not traded for a week is valued at its last traded price and never charted.
-- **Light and dark.** Follows your device, or choose.
+- **Light and dark.** Follows your device, or choose. It applies everywhere, the home page included.
+- **A short first-run tour.** After a first connect, four steps walk through Home, Portfolio, Insights and Rules. Skip it any time, replay it from You.
+- **A weekend nudge.** From Saturday to Monday, once a weekend, Phron offers to open that week's review.
 
 ## How the CoinGecko API is used
 

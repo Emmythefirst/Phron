@@ -3,10 +3,11 @@ export type Ring = "allocation" | "exposure" | "exitReady" | "habits";
 export type CoreRing = Exclude<Ring, "habits">;
 export type DayStatus = "ok" | "breach" | "unknown";
 export type CoreRuleKey = "maxSingleTokenPct" | "minUsdcPct" | "minTokenAgeDays" | "maxTop10Pct" | "maxExitCostPct";
-export type HabitRuleKey = "maxSwapsPerWeek" | "maxTradeUsd";
-export type RuleKey = CoreRuleKey | HabitRuleKey;
-/** Habit rules are optional: absent or null means off. */
-export type Rules = Record<CoreRuleKey, number | null> & Partial<Record<HabitRuleKey, number | null>>;
+export type HabitRuleKey = "maxSwapsPerWeek" | "maxTradeUsd" | "maxBuyAfterRisePct";
+export type ExtraRuleKey = "maxTokenCount" | "maxLongTailPct" | "minSolReserve" | "minLiquidityUsd" | "maxAuthorityPct";
+export type RuleKey = CoreRuleKey | HabitRuleKey | ExtraRuleKey;
+/** Every rule beyond the original five is optional: absent or null means off. */
+export type Rules = Record<CoreRuleKey, number | null> & Partial<Record<HabitRuleKey | ExtraRuleKey, number | null>>;
 
 export type Exit =
   | { status: "ok"; fraction: number; outUsdc: number; costPct: number; priceImpactPct: number }

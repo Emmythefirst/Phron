@@ -30,7 +30,7 @@ export function setThemePref(p: ThemePref) {
 
 /**
  * The saved theme choice and what it resolves to right now. "Auto" follows the device.
- * The marketing page is always light; only the app itself changes.
+ * One theme for the whole site, the landing page included.
  */
 export function useTheme() {
   const [pref, setPref] = useState<ThemePref>(readPref);

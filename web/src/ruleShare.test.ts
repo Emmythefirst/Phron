@@ -7,7 +7,18 @@ const enc = (o: unknown) => btoa(JSON.stringify(o)).replace(/\+/g, "-").replace(
 
 describe("rule sharing", () => {
   it("round-trips a rule set exactly, with off rules staying off", () => {
-    expect(decodeRules(encodeRules(rules))).toEqual({ ...rules, maxExitCostPct: null, maxTradeUsd: null });
+    const back = decodeRules(encodeRules(rules))!;
+    expect(back).toMatchObject({ maxSingleTokenPct: 20, minUsdcPct: 5, minTokenAgeDays: 7, maxTop10Pct: 50, maxSwapsPerWeek: 5 });
+    expect(back.maxExitCostPct).toBeNull();
+    expect(back.maxTradeUsd).toBeNull();
+    expect(back.minSolReserve).toBeNull();
+  });
+  it("the new rules round-trip too, with whole-number and size limits enforced", () => {
+    const set = { ...rules, maxTokenCount: 8, minSolReserve: 0.05, minLiquidityUsd: 50000, maxAuthorityPct: 25, maxLongTailPct: 60, maxBuyAfterRisePct: 50 };
+    expect(decodeRules(encodeRules(set))).toMatchObject({ maxTokenCount: 8, minSolReserve: 0.05, minLiquidityUsd: 50000, maxAuthorityPct: 25 });
+    expect(decodeRules(enc({ maxTokenCount: 2.5 }))).toBeNull();
+    expect(decodeRules(enc({ maxTradeUsd: 20_000_000 }))).toBeNull();
+    expect(decodeRules(enc({ minSolReserve: 1e6 }))).toBeNull();
   });
   it("the link is short and url-safe", () => {
     const s = encodeRules(rules);
