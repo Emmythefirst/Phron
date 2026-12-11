@@ -47,7 +47,7 @@ function View({ r, mint }: { r: Review; mint: string }) {
   if (!h) {
     return (
       <>
-        <Top back={{ to: "/holdings", label: "Holdings" }} />
+        <Top back={{ to: "/portfolio", label: "Portfolio" }} />
         <main className="pad"><h1 className="h1">Not in this wallet. <span className="dim">That token is not among the holdings Phron can price.</span></h1></main>
       </>
     );
@@ -62,7 +62,7 @@ function View({ r, mint }: { r: Review; mint: string }) {
 
   return (
     <>
-      <Top back={{ to: "/holdings", label: "Holdings" }} />
+      <Top back={{ to: "/portfolio", label: "Portfolio" }} />
       <main className="pad" style={{ paddingTop: 4 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
           <Token symbol={h.symbol} kind={h.kind} size={44} src={h.imageUrl} />

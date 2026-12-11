@@ -6,15 +6,15 @@ import { MINUS, RING_NAME, dateLabel, usd } from "../format";
 import { useStore } from "../store";
 import type { Narration, Review, Ring } from "../types";
 
-export default function Digest() {
-  return <Gate>{(r) => (r.weeks.length === 0 ? <NoWeeks /> : <View r={r} />)}</Gate>;
+export default function Digest({ week }: { week?: number }) {
+  return <Gate>{(r) => (r.weeks.length === 0 ? <NoWeeks /> : <View r={r} week={week} />)}</Gate>;
 }
 
 /** A wallet with no history yet has no week to review. Say so instead of failing. */
 function NoWeeks() {
   return (
     <>
-      <Top back={{ to: "/home", label: "Home" }} />
+      <Top back={{ to: "/insights", label: "Insights" }} />
       <main className="pad" style={{ paddingTop: 4 }}>
         <h1 className="h1 in">No week to review yet. <span className="dim">Phron needs at least one full week of activity in this wallet.</span></h1>
         <Credit show={["data"]} />
@@ -27,9 +27,9 @@ function NoWeeks() {
 const signed = (n: number) => (Math.abs(n) < 0.005 ? "$0.00" : n < 0 ? `${MINUS}${usd(Math.abs(n))}` : `+${usd(n)}`);
 const tone = (n: number) => (n > 0.005 ? "#0E7A2F" : "#111");
 
-function View({ r }: { r: Review }) {
+function View({ r, week }: { r: Review; week?: number }) {
   const { address, isSample } = useStore();
-  const [idx, setIdx] = useState(r.weeks.length - 1);
+  const [idx, setIdx] = useState(week != null && Number.isInteger(week) && week >= 0 && week < r.weeks.length ? week : r.weeks.length - 1);
   const [nar, setNar] = useState<Narration | "loading" | null>("loading");
   const w = r.weeks[idx];
   const x = w.result;
@@ -49,7 +49,7 @@ function View({ r }: { r: Review }) {
 
   return (
     <>
-      <Top back={{ to: "/home", label: "Home" }} />
+      <Top back={{ to: "/insights", label: "Insights" }} />
       <main className="pad" style={{ paddingTop: 4 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
           <h1 className="sr">Weekly review</h1>

@@ -13,6 +13,8 @@ export const Icon = {
   back: () => <I><path d="M12 4.5 6.5 10l5.5 5.5" /></I>,
   home: () => <I><path d="M3.5 9 10 3.5 16.5 9v6.5a1 1 0 0 1-1 1h-3.5v-4.5h-4v4.5H4.5a1 1 0 0 1-1-1Z" /></I>,
   holdings: () => <I><path d="M3 6.5A2 2 0 0 1 5 4.5h9.5a1 1 0 0 1 1 1V7" /><path d="M3 6.5V14a2 2 0 0 0 2 2h10a1 1 0 0 0 1-1V8.5a1 1 0 0 0-1-1H5a2 2 0 0 1-2-1Z" /><circle cx="13" cy="11.7" r=".6" fill="currentColor" /></I>,
+  insights: () => <I><path d="M4 15.5V9.5M8.5 15.5V5M13 15.5v-7M17 15.5V11" /></I>,
+  you: () => <I><circle cx="10" cy="7" r="3" /><path d="M4 16.5c.8-3 3.2-4.5 6-4.5s5.2 1.5 6 4.5" /></I>,
   timeline: () => <I><path d="M6 4v12" /><circle cx="6" cy="6" r="1.6" /><circle cx="6" cy="14" r="1.6" /><path d="M10 6h6M10 14h6" /></I>,
   rules: () => <I><path d="M4 6h7M15 6h1M4 14h1M9 14h7" /><circle cx="13" cy="6" r="2" /><circle cx="7" cy="14" r="2" /></I>,
   eye: () => <I><path d="M2 10s3-5.5 8-5.5S18 10 18 10s-3 5.5-8 5.5S2 10 2 10Z" /><circle cx="10" cy="10" r="2.2" /></I>,
@@ -55,7 +57,7 @@ export function Top({ back }: { back?: { to: string; label: string } }) {
       )}
       {open && (
         <div className="menu" role="menu">
-          <a role="menuitem" href="#/email" onClick={() => setOpen(false)}>Email and alerts</a>
+          <a role="menuitem" href="#/you" onClick={() => setOpen(false)}>Your profile</a>
           <a role="menuitem" href="#/digest" onClick={() => setOpen(false)}>Weekly review</a>
           <button role="menuitem" onClick={() => { setOpen(false); leave(); }}>Use a different wallet</button>
         </div>
@@ -72,10 +74,11 @@ export function Top({ back }: { back?: { to: string; label: string } }) {
 }
 
 const TABS: { to: string; label: string; icon: () => ReactNode; names: Route["name"][] }[] = [
-  { to: "/home", label: "Home", icon: Icon.home, names: ["home", "digest", "options"] },
-  { to: "/holdings", label: "Holdings", icon: Icon.holdings, names: ["holdings", "token"] },
-  { to: "/timeline", label: "Timeline", icon: Icon.timeline, names: ["timeline"] },
-  { to: "/rules", label: "Rules", icon: Icon.rules, names: ["rules", "email"] },
+  { to: "/home", label: "Home", icon: Icon.home, names: ["home", "options"] },
+  { to: "/portfolio", label: "Portfolio", icon: Icon.holdings, names: ["portfolio", "token"] },
+  { to: "/insights", label: "Insights", icon: Icon.insights, names: ["insights", "digest"] },
+  { to: "/rules", label: "Rules", icon: Icon.rules, names: ["rules", "rule"] },
+  { to: "/you", label: "You", icon: Icon.you, names: ["you", "email"] },
 ];
 export function TabBar({ route }: { route: Route }) {
   const nav = useRef<HTMLElement>(null);
@@ -220,6 +223,20 @@ export function Spark({ values, w = 72, h = 24 }: { values: number[]; w?: number
       <polyline points={pts.map((p) => p.map((n) => n.toFixed(1)).join(",")).join(" ")} fill="none" stroke={color} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
       <circle cx={lx} cy={ly} r="2.2" fill={color} />
     </svg>
+  );
+}
+
+const AVATAR_HUES = [8, 22, 38, 52, 150, 168, 190, 205, 215];
+/** A calm, deterministic picture for a wallet: two hues chosen from its address, never violet. */
+export function Avatar({ address, label, size = 44 }: { address: string; label?: string; size?: number }) {
+  let h = 0;
+  for (let i = 0; i < address.length; i++) h = (h * 31 + address.charCodeAt(i)) >>> 0;
+  const a = AVATAR_HUES[h % AVATAR_HUES.length], b = AVATAR_HUES[(h >>> 8) % AVATAR_HUES.length];
+  const text = (label ?? address).replace(/^[^\p{L}\p{N}]+/u, "");
+  return (
+    <span className="avatar" aria-hidden="true" style={{ width: size, height: size, fontSize: Math.round(size * 0.4), background: `linear-gradient(135deg, hsl(${a} 70% 62%), hsl(${b} 65% 48%))` }}>
+      {([...text][0] ?? "?").toUpperCase()}
+    </span>
   );
 }
 

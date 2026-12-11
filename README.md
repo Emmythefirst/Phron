@@ -8,11 +8,13 @@ Built for the **CoinGecko x Superteam "Long Tail" hackathon**, Consumer Apps tra
 
 ![Phron landing page](docs/screenshots/1-landing.png)
 
-| Today: rule rings and what needs a look | Options: what a sell costs, checked against your rules |
+| Home: this week, clean streak, what you could really sell for | Portfolio: paper value over time, real logos, price trends |
 | --- | --- |
-| ![Today](docs/screenshots/2-today.png) | ![Options](docs/screenshots/3-options.png) |
+| ![Home](docs/screenshots/2-home.png) | ![Portfolio](docs/screenshots/3-portfolio.png) |
 
-![Weekly review](docs/screenshots/4-weekly-review.png)
+| Insights: weekly reflection, every day on a calendar, your rules | Options: what a sell costs, checked against your rules |
+| --- | --- |
+| ![Insights](docs/screenshots/4-insights.png) | ![Options](docs/screenshots/5-options.png) |
 
 ## What it does
 
@@ -37,7 +39,7 @@ Phron runs on the CoinGecko **Pro API** (Analyst plan, `https://pro-api.coingeck
 | `GET /onchain/networks/solana/tokens/{mint}/pools` | Pool creation time, for token age. |
 | `GET /simple/price` | The USDC rate, so values can be shown in another currency. |
 | `GET /onchain/networks/solana/tokens/multi/{addresses}` | Token logos for every holding in one request (up to 30 tokens). Only CoinGecko's own image hosts are accepted. |
-| `GET /coins/solana/market_chart` | SOL's 14-day price line on the Holdings screen (the wrapped-SOL pool has too few candles to draw one). |
+| `GET /coins/solana/market_chart` | SOL's 14-day price line on the Portfolio screen (the wrapped-SOL pool has too few candles to draw one). |
 
 Notes from using it for real:
 

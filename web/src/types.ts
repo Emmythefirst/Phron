@@ -108,6 +108,10 @@ export interface Review {
   weeks: Week[];
   ruleHistories: { rule: RuleKey; days: DayStatus[]; breachDays: number; evaluatedDays: number }[];
   dayTs: number[];
+  /** paper value at each entry of dayTs (the last is live) */
+  dayValues?: number[];
+  /** per rule, the day's worst value, null when unknown; aligned with dayTs */
+  ruleSeries?: Partial<Record<RuleKey, (number | null)[]>>;
   suggestions: { rule: string; candidates: { limitPct: number; breachDays: number; ofDays: number }[]; currentLimitPct: number | null };
   events: TimelineEvent[];
   dataNotes: string[];

@@ -2,10 +2,12 @@ import { Screen, TabBar, Toast } from "./components/ui";
 import { useRoute } from "./router";
 import Connect from "./screens/Connect";
 import Home from "./screens/Home";
-import Holdings from "./screens/Holdings";
+import Portfolio from "./screens/Portfolio";
 import TokenDetail from "./screens/TokenDetail";
 import Options from "./screens/Options";
-import Timeline from "./screens/Timeline";
+import Insights from "./screens/Insights";
+import RuleDetail from "./screens/RuleDetail";
+import You from "./screens/You";
 import RulesScreen from "./screens/Rules";
 import EmailScreen from "./screens/Email";
 import Digest from "./screens/Digest";
@@ -26,13 +28,15 @@ export default function App() {
       <Screen name={route.name === "token" || route.name === "options" ? `${route.name}` : screen} key={route.name === "token" || route.name === "options" ? `${route.name}/${route.mint}` : screen}>
         {screen === "connect" && <Connect />}
         {screen === "home" && <Home />}
-        {screen === "holdings" && <Holdings />}
+        {screen === "portfolio" && <Portfolio />}
         {route.name === "token" && address && <TokenDetail mint={route.mint} />}
         {route.name === "options" && address && <Options mint={route.mint} />}
-        {screen === "timeline" && <Timeline />}
+        {screen === "insights" && <Insights />}
+        {route.name === "rule" && address && <RuleDetail rule={route.rule} />}
+        {screen === "you" && <You />}
         {screen === "rules" && <RulesScreen />}
         {screen === "email" && <EmailScreen />}
-        {screen === "digest" && <Digest />}
+        {screen === "digest" && <Digest week={route.name === "digest" ? route.week : undefined} />}
       </Screen>
       {address && screen !== "connect" && <TabBar route={route} />}
       {dev}

@@ -66,3 +66,44 @@ describe("dayLabelTs", () => {
     expect(dayLabelTs(r, 2)).toBe(r.dayTs[2]);
   });
 });
+
+import { anchorAndWeakest, reflection, ruleRates, ruleStreaks, weekdayPattern, weeklyTrend } from "./metrics";
+describe("insights", () => {
+  it("weekly trend is oldest first and skips weeks without a full window", () => {
+    const r = mk({ maxSingleTokenPct: [...Array(7).fill("breach"), ...ok(7), ...ok(7)] });
+    const t = weeklyTrend(r, 4);
+    expect(t.map((x) => x.pct)).toEqual([0, 100, 100]);
+  });
+  it("reflection says dip, better, same, or first week", () => {
+    const dip = mk({ maxSingleTokenPct: [...ok(7), ...Array(7).fill("breach")] });
+    expect(reflection(dip).title).toMatch(/dip/);
+    const better = mk({ maxSingleTokenPct: [...Array(7).fill("breach"), ...ok(7)] });
+    expect(reflection(better).title).toMatch(/better/);
+    expect(reflection(mk({ maxSingleTokenPct: ok(14) })).title).toMatch(/same/);
+    expect(reflection(mk({ maxSingleTokenPct: ok(7) })).title).toMatch(/first/);
+  });
+  it("weekday pattern needs clean days and a difference before naming a best day", () => {
+    const allBroken = mk({ maxSingleTokenPct: Array(30).fill("breach") });
+    expect(weekdayPattern(allBroken).best).toBeNull();
+    expect(weekdayPattern(allBroken).anyClean).toBe(false);
+    const mixed = mk({ maxSingleTokenPct: Array.from({ length: 28 }, (_, i) => (i % 7 === 0 ? "ok" : "breach")) as DayStatus[] });
+    const p = weekdayPattern(mixed);
+    expect(p.best).not.toBeNull();
+    expect(p.bestName).toBeTruthy();
+  });
+  it("finds an anchor and a weakest rule only when they differ", () => {
+    const r = mk({ maxSingleTokenPct: Array(10).fill("breach"), minTokenAgeDays: ok(10) });
+    r.rules = { maxSingleTokenPct: 20, minTokenAgeDays: 7 } as any;
+    expect(ruleRates(r).map((x) => x.pct)).toEqual([0, 100]);
+    const aw = anchorAndWeakest(r);
+    expect(aw.anchor?.rule).toBe("minTokenAgeDays");
+    expect(aw.weakest?.rule).toBe("maxSingleTokenPct");
+    const same = mk({ maxSingleTokenPct: ok(10), minTokenAgeDays: ok(10) });
+    same.rules = { maxSingleTokenPct: 20, minTokenAgeDays: 7 } as any;
+    expect(anchorAndWeakest(same).anchor).toBeNull();
+  });
+  it("per-rule streaks", () => {
+    const r = mk({ minUsdcPct: ["ok", "ok", "breach", "ok", "ok", "ok"] });
+    expect(ruleStreaks(r, "minUsdcPct")).toEqual({ current: 3, best: 3, kept: 5, broken: 1, checked: 6 });
+  });
+});

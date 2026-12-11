@@ -56,7 +56,7 @@ function View({ r }: { r: Review }) {
 
   return (
     <>
-      <Top back={{ to: "/rules", label: "Rules" }} />
+      <Top back={{ to: "/you", label: "You" }} />
       <main className="pad wide" style={{ paddingTop: 4 }}>
         <h1 className="h1">Email and alerts. <span className="dim">One review a week. One alert a day at most.</span></h1>
 

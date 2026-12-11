@@ -4,7 +4,7 @@ import { RULE_LABEL, RULE_ORDER, focusToken, nameList, needsALook } from "../cop
 import { RING_COLOR, RING_NAME, ago, dateLabel, usd, weekday } from "../format";
 import { Scrubber } from "../components/Scrubber";
 import { dayLabelTs } from "../metrics";
-import { StatTiles, WeekStrip } from "../components/HomeParts";
+import { DayRules, StatTiles, WeekStrip } from "../components/HomeParts";
 import type { Review, Ring } from "../types";
 
 const RINGS: Ring[] = ["allocation", "exposure", "exitReady"];
@@ -120,19 +120,7 @@ function View({ r }: { r: Review }) {
               <h2 className="sec">{sel === latest ? "Today" : `${weekday(dayLabelTs(r, sel))}, ${dateLabel(dayLabelTs(r, sel))}`}</h2>
               <span className="cap">How each rule did {sel === latest ? "today" : "that day"}</span>
             </div>
-            <div className="panel">
-              {RULE_ORDER.filter((k) => r.rules[k] != null).map((k) => {
-                const st = r.ruleHistories.find((h) => h.rule === k)?.days[sel] ?? "unknown";
-                const meta = RULE_LABEL[k];
-                const lim = `${k === "minUsdcPct" || k === "minTokenAgeDays" ? "At least" : "At most"} ${r.rules[k]}${meta.unit === "%" ? "%" : " days"}`;
-                return (
-                  <div key={k} className="row" style={{ minHeight: 56 }}>
-                    <div className="grow1"><div className="rt">{meta.name}</div><div className="rs">{lim}</div></div>
-                    <Badge tone={st === "ok" ? "ok" : st === "breach" ? "bad" : "mute"}>{st === "ok" ? "Kept" : st === "breach" ? "Broken" : "No data"}</Badge>
-                  </div>
-                );
-              })}
-            </div>
+            <DayRules r={r} i={sel} />
             {sel !== latest && <div className="note" style={{ marginTop: 12 }}>Earlier days are rebuilt from your trades and balances. Holder and exit data are only known for days Phron saved a check, so those days stay grey.</div>}
           </section>
         )}

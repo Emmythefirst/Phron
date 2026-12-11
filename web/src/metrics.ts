@@ -77,3 +77,83 @@ export function exitSummary(r: Review) {
   }
   return { paper, exit, noRoute, noRouteUsd, unchecked };
 }
+
+/* ---------- Insights: everything here is arithmetic on the rule history, nothing is guessed ---------- */
+
+/** Kept share of checked rule-days for each of the last `count` weeks, oldest first. */
+export function weeklyTrend(r: Review, count = 8): { end: number; kept: number; known: number; pct: number | null }[] {
+  const out: { end: number; kept: number; known: number; pct: number | null }[] = [];
+  for (let k = count - 1; k >= 0; k--) {
+    const end = r.dayTs.length - 1 - k * 7;
+    if (end < 6) continue;
+    const t = windowTally(r, end);
+    out.push({ end, ...t, pct: t.known > 0 ? (t.kept / t.known) * 100 : null });
+  }
+  return out;
+}
+
+/** A plain-words read of this week against the one before. Says "first week" when there is nothing to compare. */
+export function reflection(r: Review): { title: string; body: string } {
+  const cur = windowTally(r, r.dayTs.length - 1);
+  const prev = r.dayTs.length - 8 >= 6 ? windowTally(r, r.dayTs.length - 8) : null;
+  if (cur.known === 0) return { title: "Nothing to reflect on yet.", body: "No rule was checked in the last seven days." };
+  const body = (p: string) => `You kept ${cur.kept} of ${cur.known} rule-days.${p}`;
+  if (!prev || prev.known === 0) return { title: "Your first full week.", body: body(" There is no earlier week to compare it with yet.") };
+  const a = cur.kept / cur.known, b = prev.kept / prev.known;
+  const tail = ` The week before, it was ${prev.kept} of ${prev.known}.`;
+  if (a - b > 0.05) return { title: "A better week than the last.", body: body(tail) };
+  if (b - a > 0.05) return { title: "A small dip from last week.", body: body(tail) + " Dips happen, and this one is only counted, not judged." };
+  return { title: "About the same as last week.", body: body(tail) };
+}
+
+const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+/** Clean-day rate for each weekday, Monday first. A weekday needs at least two checked days before it counts. */
+export function weekdayPattern(r: Review) {
+  const ok = Array(7).fill(0), checked = Array(7).fill(0);
+  for (let i = 0; i < r.dayTs.length; i++) {
+    const s = dayState(r, i);
+    if (s === "unknown") continue;
+    const wd = new Date(dayLabelTs(r, i) * 1000).getUTCDay();
+    checked[wd]++; if (s === "ok") ok[wd]++;
+  }
+  const order = [1, 2, 3, 4, 5, 6, 0];
+  const rates = order.map((d) => (checked[d] >= 2 ? ok[d] / checked[d] : null));
+  const known = rates.filter((x): x is number => x != null);
+  const anyClean = known.some((x) => x > 0);
+  let best: number | null = null, worst: number | null = null;
+  if (known.length >= 2 && anyClean) {
+    const max = Math.max(...known), min = Math.min(...known);
+    if (max > min) { best = rates.indexOf(max); worst = rates.indexOf(min); }
+  }
+  return { rates, best, worst, bestName: best == null ? null : WEEKDAYS[order[best]], worstName: worst == null ? null : WEEKDAYS[order[worst]], anyClean, checkedDays: checked.reduce((a, b) => a + b, 0) };
+}
+
+/** Kept share of checked days for each rule over the whole history. Needs 7 checked days to count as a rate. */
+export function ruleRates(r: Review) {
+  return r.ruleHistories
+    .filter((h) => r.rules[h.rule] != null)
+    .map((h) => {
+      const checked = h.days.filter((d) => d !== "unknown").length;
+      const kept = h.days.filter((d) => d === "ok").length;
+      return { rule: h.rule, kept, checked, pct: checked >= 7 ? (kept / checked) * 100 : null };
+    });
+}
+
+/** The rules' best ("anchor") and weakest, only when there are at least two rated rules and they differ. */
+export function anchorAndWeakest(r: Review) {
+  const rated = ruleRates(r).filter((x) => x.pct != null);
+  if (rated.length < 2) return { anchor: null, weakest: null };
+  const sorted = [...rated].sort((a, b) => (b.pct as number) - (a.pct as number));
+  const anchor = sorted[0], weakest = sorted[sorted.length - 1];
+  return anchor.pct === weakest.pct ? { anchor: null, weakest: null } : { anchor, weakest };
+}
+
+/** Per-rule clean-day runs: the current run ending at `end`, and the best in the history. */
+export function ruleStreaks(r: Review, rule: string, end = r.dayTs.length - 1) {
+  const days = r.ruleHistories.find((h) => h.rule === rule)?.days ?? [];
+  let best = 0, run = 0;
+  for (const d of days) { if (d === "ok") { run++; best = Math.max(best, run); } else run = 0; }
+  let current = 0;
+  for (let i = Math.min(end, days.length - 1); i >= 0 && days[i] === "ok"; i--) current++;
+  return { current, best, kept: days.filter((d) => d === "ok").length, broken: days.filter((d) => d === "breach").length, checked: days.filter((d) => d !== "unknown").length };
+}

@@ -1,3 +1,5 @@
+import { Badge } from "./ui";
+import { RULE_LABEL, RULE_ORDER } from "../copy";
 import { dateLabel, usd, weekday } from "../format";
 import { dayLabelTs, exitSummary, dayState, streaks, weekCompare } from "../metrics";
 import { CountUp } from "./ui";
@@ -61,6 +63,26 @@ export function StatTiles({ r, end, live }: { r: Review; end: number; live: bool
           {ex.noRoute > 0 ? <>. {ex.noRoute} {ex.noRoute === 1 ? "token has" : "tokens have"} no sell route.</> : null}
         </div>
       </div>
+    </div>
+  );
+}
+
+/** How each of the five rules did on one day: Kept, Broken, or No data. Each row opens that rule's own page. */
+export function DayRules({ r, i }: { r: Review; i: number }) {
+  return (
+    <div className="panel">
+      {RULE_ORDER.filter((k) => r.rules[k] != null).map((k) => {
+        const st = r.ruleHistories.find((h) => h.rule === k)?.days[i] ?? "unknown";
+        const meta = RULE_LABEL[k];
+        const lim = `${k === "minUsdcPct" || k === "minTokenAgeDays" ? "At least" : "At most"} ${r.rules[k]}${meta.unit === "%" ? "%" : " days"}`;
+        return (
+          <a key={k} className="row" href={`#/rules/${k}`} style={{ minHeight: 56 }}>
+            <div className="grow1"><div className="rt">{meta.name}</div><div className="rs">{lim}</div></div>
+            <Badge tone={st === "ok" ? "ok" : st === "breach" ? "bad" : "mute"}>{st === "ok" ? "Kept" : st === "breach" ? "Broken" : "No data"}</Badge>
+            <span className="sub chev">›</span>
+          </a>
+        );
+      })}
     </div>
   );
 }

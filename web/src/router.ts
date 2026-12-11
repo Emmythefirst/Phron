@@ -4,13 +4,15 @@ export type Route =
   | { name: "landing" }
   | { name: "connect" }
   | { name: "home" }
-  | { name: "holdings" }
+  | { name: "portfolio" }
   | { name: "token"; mint: string }
   | { name: "options"; mint: string; fraction?: number }
-  | { name: "timeline" }
+  | { name: "insights" }
   | { name: "rules" }
+  | { name: "rule"; rule: string }
+  | { name: "you" }
   | { name: "email" }
-  | { name: "digest" };
+  | { name: "digest"; week?: number };
 
 export function parse(hash: string): Route {
   const [path, query = ""] = hash.replace(/^#/, "").split("?");
@@ -19,13 +21,16 @@ export function parse(hash: string): Route {
   switch (seg[0]) {
     case "home":
     case "today": return { name: "home" }; // "today" is the old name: bookmarks and emailed links still land here
-    case "holdings": return { name: "holdings" };
-    case "token": return seg[1] ? { name: "token", mint: seg[1] } : { name: "holdings" };
-    case "options": return seg[1] ? { name: "options", mint: seg[1], fraction: q.get("f") ? Number(q.get("f")) : undefined } : { name: "holdings" };
-    case "timeline": return { name: "timeline" };
-    case "rules": return { name: "rules" };
+    case "portfolio":
+    case "holdings": return { name: "portfolio" }; // "holdings" is the old name
+    case "token": return seg[1] ? { name: "token", mint: seg[1] } : { name: "portfolio" };
+    case "options": return seg[1] ? { name: "options", mint: seg[1], fraction: q.get("f") ? Number(q.get("f")) : undefined } : { name: "portfolio" };
+    case "insights":
+    case "timeline": return { name: "insights" }; // "timeline" is the old name
+    case "rules": return seg[1] ? { name: "rule", rule: seg[1] } : { name: "rules" };
+    case "you": return { name: "you" };
     case "email": return { name: "email" };
-    case "digest": return { name: "digest" };
+    case "digest": return { name: "digest", week: q.get("w") != null ? Number(q.get("w")) : undefined };
     case "connect": return { name: "connect" };
     default: return { name: "landing" };
   }

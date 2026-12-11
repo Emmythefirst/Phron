@@ -72,7 +72,7 @@ function View({ r }: { r: Review }) {
             const on = v != null;
             return (
               <div key={k} className="row" style={{ minHeight: 62 }}>
-                <div className="grow1"><div className="rt">{meta.name}</div><div className="rs">{meta.help}</div></div>
+                <a className="grow1 rule-link" href={`#/rules/${k}`}><div className="rt">{meta.name}</div><div className="rs">{meta.help}. See its history</div></a>
                 <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
                   <input className="rowinput" type="number" inputMode="decimal" min={0} max={meta.unit === "%" ? 100 : 3650} value={on ? v : ""} disabled={!on} aria-label={`${meta.name} limit in ${meta.unit}`}
                     onChange={(e) => { const n = Number(e.target.value); if (e.target.value !== "" && Number.isFinite(n)) set(k, Math.max(0, Math.min(meta.unit === "%" ? 100 : 3650, n))); }} />

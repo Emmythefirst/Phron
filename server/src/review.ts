@@ -77,6 +77,10 @@ export interface Review {
   /** one entry per rule that is on; days oldest-first, last = today; dayTs are the matching UTC midnights (last = now) */
   ruleHistories: RuleHistory[];
   dayTs: number[];
+  /** paper value (priced holdings) at each entry of dayTs; the last is live. Exit value is only known for today, so there is no history of it. */
+  dayValues: number[];
+  /** per rule, the day's worst value (highest for "at most" rules, lowest for "at least" rules), null when unknown; aligned with dayTs */
+  ruleSeries: Record<string, (number | null)[]>;
   suggestions: LimitSuggestion;
   events: TimelineEvent[];
   dataNotes: string[];
@@ -220,6 +224,8 @@ export async function buildReview(address: string, opts: ReviewOptions = {}): Pr
   const dayTs: number[] = [];
   const daily: RuleCheck[][] = [];
   const maxShare: number[] = [];
+  const dayValues: number[] = [];
+  const totalOf = (s: Snapshot) => s.holdings.reduce((a, h) => (h.priceUsd != null && h.balance > 0 ? a + h.balance * h.priceUsd : a), 0);
   const maxLongTailShare = (s: Snapshot) => {
     const p = s.holdings.filter((h) => h.priceUsd != null && h.balance > 0);
     const t = p.reduce((a, h) => a + h.balance * h.priceUsd!, 0);
@@ -234,12 +240,24 @@ export async function buildReview(address: string, opts: ReviewOptions = {}): Pr
     daily.push(saved ?? evaluateDay(s, rules, f));
     dayTs.push(mid);
     maxShare.push(maxLongTailShare(s));
+    dayValues.push(totalOf(s));
   }
   const liveSnap: Snapshot = { ts: now, holdings: bal.holdings.map((h) => ({ ...h })) };
   const today = evaluateDay(liveSnap, rules, factsNow);
   daily.push(today);
   dayTs.push(now);
   maxShare.push(maxLongTailShare(liveSnap));
+  dayValues.push(totalOf(liveSnap));
+
+  const MIN_RULES = new Set<string>(["minUsdcPct", "minTokenAgeDays"]);
+  const ruleSeries: Record<string, (number | null)[]> = {};
+  for (const [k, limit] of Object.entries(rules)) {
+    if (limit == null) continue;
+    ruleSeries[k] = daily.map((d) => {
+      const vs = d.filter((c) => c.rule === k && c.value != null).map((c) => c.value as number);
+      return vs.length ? (MIN_RULES.has(k) ? Math.min(...vs) : Math.max(...vs)) : null;
+    });
+  }
 
   const histories = ruleHistories(daily, rules);
   const last7 = daily.slice(-7);
@@ -301,6 +319,8 @@ export async function buildReview(address: string, opts: ReviewOptions = {}): Pr
     weeks,
     ruleHistories: histories,
     dayTs,
+    dayValues,
+    ruleSeries,
     suggestions: suggestSingleTokenLimits(maxShare, rules.maxSingleTokenPct),
     events,
     dataNotes: notes,

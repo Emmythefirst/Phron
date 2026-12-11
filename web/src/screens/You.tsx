@@ -1,0 +1,113 @@
+import { useState } from "react";
+import { Avatar, Credit, Disclaimer, Top } from "../components/ui";
+import { short } from "../format";
+import { go } from "../router";
+import { useStore } from "../store";
+
+export default function You() {
+  const { address, isSample, isOwner, wallets, nicks, setNick, open, forget, signOutSession, clearDevice, review, say } = useStore();
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState("");
+  if (!address) { go("/connect"); return null; }
+  const name = nicks[address] ?? short(address);
+
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(address); say("Address copied."); } catch { say("Could not copy. Select the address and copy it."); }
+  };
+  const download = () => {
+    if (!review) { say("Open your review first, then download it."); return; }
+    const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), note: "Everything Phron computed for this public address.", review }, null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `phron-${address.slice(0, 4)}-${address.slice(-4)}.json`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+  const save = () => { setNick(address, draft); setEditing(false); };
+
+  return (
+    <>
+      <Top />
+      <main className="pad wide">
+        <h1 className="h1 in">You. <span className="dim">Your wallets, alerts and data.</span></h1>
+        <div className="cols cols-you">
+          <div className="col-l-you">
+            <section className="card in" style={{ ["--i" as string]: 1, padding: 20 }}>
+              <div className="prof">
+                <Avatar address={address} label={nicks[address]} size={64} />
+                <div className="grow1" style={{ minWidth: 0 }}>
+                  {editing ? (
+                    <form onSubmit={(e) => { e.preventDefault(); save(); }} className="nickform">
+                      <input className="rowinput sans" style={{ width: "100%", textAlign: "left", fontSize: 16 }} autoFocus value={draft} maxLength={24} placeholder="A name for this wallet" aria-label="Wallet name" onChange={(e) => setDraft(e.target.value)} />
+                      <button className="btn btn-primary btn-sm auto" type="submit">Save</button>
+                    </form>
+                  ) : (
+                    <div className="pname">{name}</div>
+                  )}
+                  <div className="mono sub" style={{ marginTop: 4, overflowWrap: "anywhere" }}>{address}</div>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 10 }}>
+                    {isSample && <span className="badge b-mute">Sample wallet</span>}
+                    {isOwner ? <span className="badge b-ok">Signed in</span> : <span className="badge b-mute">Read only</span>}
+                  </div>
+                </div>
+              </div>
+              <div className="pactions">
+                <button className="btn btn-secondary btn-sm auto" onClick={() => { setDraft(nicks[address] ?? ""); setEditing((e) => !e); }}>{editing ? "Cancel" : "Rename"}</button>
+                <button className="btn btn-secondary btn-sm auto" onClick={copy}>Copy address</button>
+              </div>
+            </section>
+
+            <section className="in" style={{ ["--i" as string]: 2 }}>
+              <h2 className="sec" style={{ marginBottom: 8 }}>Wallets on this device</h2>
+              <div className="panel">
+                {wallets.map((w) => (
+                  <div key={w} className="row" style={{ minHeight: 64 }}>
+                    <Avatar address={w} label={nicks[w]} size={36} />
+                    <button className="grow1 wbtn" onClick={() => w === address ? undefined : open(w)} aria-current={w === address ? "true" : undefined}>
+                      <div className="rt">{nicks[w] ?? short(w)}</div>
+                      <div className="rs mono">{short(w)}</div>
+                    </button>
+                    {w === address ? <span className="badge b-info">Viewing</span> : <button className="linkbtn rs" style={{ minHeight: 44, padding: "0 4px" }} onClick={() => forget(w)} aria-label={`Remove ${nicks[w] ?? short(w)} from this device`}>Remove</button>}
+                  </div>
+                ))}
+                <a className="row" href="#/connect" style={{ minHeight: 56 }}><div className="grow1 rt" style={{ color: "var(--blue)" }}>Add another wallet</div></a>
+              </div>
+              <p className="cap" style={{ margin: "8px 0 0" }}>Wallets are kept on this device only. Phron stores a wallet on its server only after you sign in with it.</p>
+            </section>
+          </div>
+
+          <div className="col-r-you">
+            <section className="in" style={{ ["--i" as string]: 2 }}>
+              <h2 className="sec" style={{ marginBottom: 8 }}>Alerts</h2>
+              <div className="panel">
+                <a className="row" href="#/email" style={{ minHeight: 64 }}>
+                  <div className="grow1"><div className="rt">Email and alerts</div><div className="rs">The weekly review, and at most one rule-break alert a day</div></div>
+                  <span className="sub chev">›</span>
+                </a>
+              </div>
+            </section>
+
+            <section className="in" style={{ ["--i" as string]: 3 }}>
+              <h2 className="sec" style={{ marginBottom: 8 }}>Your data</h2>
+              <div className="panel">
+                <button className="row rowbtn" onClick={download}><div className="grow1"><div className="rt">Download my data</div><div className="rs">Everything Phron computed for this address, as a JSON file</div></div></button>
+                <a className="row" href="#/email" style={{ minHeight: 64 }}><div className="grow1"><div className="rt">Delete what Phron stores about me</div><div className="rs">Saved rules, daily checks, email and reports. Needs you to sign in.</div></div><span className="sub chev">›</span></a>
+                {isOwner && <button className="row rowbtn" onClick={() => { signOutSession(); say("Signed out of this wallet."); }}><div className="grow1"><div className="rt">Sign out</div><div className="rs">You can keep reading. Saving rules will ask you to sign in again.</div></div></button>}
+                <button className="row rowbtn" onClick={() => { if (window.confirm("Remove every saved wallet, name and cached review from this device?")) clearDevice(); }}><div className="grow1"><div className="rt" style={{ color: "#B42318" }}>Clear this device</div><div className="rs">Removes saved wallets, names and cached reviews here. Nothing on the server changes.</div></div></button>
+              </div>
+            </section>
+
+            <section className="in" style={{ ["--i" as string]: 4 }}>
+              <h2 className="sec" style={{ marginBottom: 8 }}>About</h2>
+              <div className="panel">
+                <a className="row" href="https://github.com/Emmythefirst/Phron#readme" target="_blank" rel="noopener noreferrer" style={{ minHeight: 56 }}><div className="grow1"><div className="rt">How Phron counts a rule-day</div><div className="rs">The method and the data sources, on GitHub</div></div></a>
+              </div>
+              <Credit show={["data", "quotes"]} note="Balances, prices and holder data." />
+              <Disclaimer />
+            </section>
+          </div>
+        </div>
+      </main>
+    </>
+  );
+}

@@ -1,9 +1,11 @@
 import { Badge, Credit, Disclaimer, Gate, Spark, Token, Top } from "../components/ui";
+import { ValueChart } from "../components/ValueChart";
+import { exitSummary } from "../metrics";
 import { exitFor, priced } from "../copy";
 import { pct, usd } from "../format";
 import type { Holding, Review } from "../types";
 
-export default function Holdings() {
+export default function Portfolio() {
   return <Gate wide>{(r) => <View r={r} />}</Gate>;
 }
 
@@ -23,34 +25,29 @@ function View({ r }: { r: Review }) {
   const limit = r.rules.maxSingleTokenPct;
   const hs = [...priced(r)].sort((a, b) => b.paperUsd - a.paperUsd);
 
-  let exitTotal = 0, noRoute = 0;
-  for (const h of hs) {
-    if (h.kind === "stable") { exitTotal += h.paperUsd; continue; }
-    const e = exitFor(h, 1) ?? h.exits[h.exits.length - 1];
-    if (e?.status === "ok") exitTotal += e.outUsdc;
-    else if (e) noRoute++;
-  }
+  const ex = exitSummary(r);
 
   return (
     <>
       <Top />
       <main className="pad wide">
+        <h1 className="sr">Portfolio</h1>
+        <div className="in" style={{ ["--i" as string]: 0, marginTop: 16 }}><ValueChart r={r} exit={ex.exit} /></div>
         <div className="cols cols-hold">
-        <div className="col-l in" style={{ ["--i" as string]: 0 }}>
-        <div className="lbl sub" style={{ fontWeight: 400 }}>Worth now</div>
-        <div className={usd(r.now.totalUsd).length > 10 ? "big big-long" : "big"}>{usd(r.now.totalUsd)}</div>
-        {hs.length > 0 && <div style={{ marginTop: 4, fontSize: 14, lineHeight: "20px", color: "var(--sub)" }}>
-          {noRoute > 0
-            ? <>Selling what has a route today would bring in about <b className="num" style={{ color: "var(--ink)", fontWeight: 500 }}>{usd(exitTotal)}</b>. {noRoute} {noRoute === 1 ? "holding has" : "holdings have"} no route, so {noRoute === 1 ? "it is" : "they are"} not counted.</>
-            : <>Selling everything today would bring in about <b className="num" style={{ color: "var(--ink)", fontWeight: 500 }}>{usd(exitTotal)}</b>.</>}
-        </div>}
-
+        <div className="col-l in" style={{ ["--i" as string]: 1 }}>
+          <div className="lbl">What it would really bring in</div>
+          <div className="sv num" style={{ marginTop: 6 }}>{usd(ex.exit)}</div>
+          <p className="cap" style={{ margin: "6px 0 0" }}>
+            of {usd(ex.paper)} on paper.
+            {ex.noRoute > 0 ? ` ${ex.noRoute} ${ex.noRoute === 1 ? "holding has" : "holdings have"} no sell route, so ${ex.noRoute === 1 ? "it counts" : "they count"} as zero.` : ""}
+            {ex.unchecked > 0 ? ` ${ex.unchecked} small ${ex.unchecked === 1 ? "position was" : "positions were"} not quoted and counted at paper value.` : ""}
+          </p>
         </div>
         <div className="col-r">
         {hs.length === 0 ? (
           <div className="note">No priced tokens in this wallet yet.</div>
         ) : (
-          <div className="panel in" style={{ ["--i" as string]: 1 }}>
+          <div className="panel in" style={{ ["--i" as string]: 2 }}>
             {hs.map((h) => {
               const over = limit != null && h.kind === "other" && h.sharePct > limit;
               const top10 = r.rules.maxTop10Pct != null && h.indicators?.top10Pct != null && h.indicators.top10Pct > r.rules.maxTop10Pct;

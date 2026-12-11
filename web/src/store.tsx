@@ -28,6 +28,11 @@ interface Ctx {
   previewPreset(p: string | null): void;
   ensureSession(): Promise<Session>;
   signOutSession(): void;
+  wallets: string[];
+  nicks: Record<string, string>;
+  setNick(address: string, nick: string): void;
+  forget(address: string): void;
+  clearDevice(): void;
 }
 
 const StoreCtx = createContext<Ctx | null>(null);
@@ -60,6 +65,13 @@ function clearCaches() {
   try { Object.keys(localStorage).filter((k) => k.startsWith("phron.review.")).forEach((k) => localStorage.removeItem(k)); } catch { /* private mode */ }
 }
 
+function readWallets(): string[] {
+  try { const l = JSON.parse(LS.get("phron.wallets") ?? "[]"); return Array.isArray(l) ? l.filter((x) => typeof x === "string" && SOLANA_ADDRESS.test(x)).slice(0, 6) : []; } catch { return []; }
+}
+function readNicks(): Record<string, string> {
+  try { const o = JSON.parse(LS.get("phron.nicks") ?? "{}"); return o && typeof o === "object" ? o : {}; } catch { return {}; }
+}
+
 function initialAddress(): string | null {
   const q = new URLSearchParams(window.location.search).get("wallet");
   if (q && SOLANA_ADDRESS.test(q)) return q;
@@ -82,12 +94,36 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
+  const [wallets, setWallets] = useState<string[]>(readWallets);
+  const [nicks, setNicks] = useState<Record<string, string>>(readNicks);
   const toastTimer = useRef<number | undefined>(undefined);
 
   const say = useCallback((m: string) => {
     setToast(m);
     window.clearTimeout(toastTimer.current);
     toastTimer.current = window.setTimeout(() => setToast(null), 3500);
+  }, []);
+
+  const remember = useCallback((a: string) => {
+    setWallets((prev) => {
+      const next = [a, ...prev.filter((x) => x !== a)].slice(0, 6);
+      LS.set("phron.wallets", JSON.stringify(next));
+      return next;
+    });
+  }, []);
+  useEffect(() => { if (address) remember(address); }, [address, remember]);
+  const setNick = useCallback((a: string, n: string) => {
+    setNicks((prev) => {
+      const next = { ...prev };
+      const v = n.trim().slice(0, 24);
+      if (v) next[a] = v; else delete next[a];
+      LS.set("phron.nicks", JSON.stringify(next));
+      return next;
+    });
+  }, []);
+  const forget = useCallback((a: string) => {
+    setWallets((prev) => { const next = prev.filter((x) => x !== a); LS.set("phron.wallets", JSON.stringify(next)); return next; });
+    LS.del(cacheKey(a, null));
   }, []);
 
   useEffect(() => { api.sample().then((s) => setSample(s.address)).catch(() => {}); }, []);
@@ -128,6 +164,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setPreset(null);
     go("/connect");
   }, [signOutSession]);
+
+  const clearDevice = useCallback(() => {
+    clearCaches();
+    ["phron.address", "phron.session", "phron.wallets", "phron.nicks"].forEach((k) => LS.del(k));
+    setWallets([]); setNicks({}); setSession(null); setAddress(null); setPreset(null);
+    go("/connect");
+  }, []);
 
   const connect = useCallback(async () => {
     setBusy(true);
@@ -174,7 +217,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     previewPreset: setPreset,
     ensureSession,
     signOutSession,
-  }), [address, sample, load, preset, session, busy, toast, say, open, connect, leave, ensureSession, signOutSession]);
+    wallets, nicks, setNick, forget, clearDevice,
+  }), [address, sample, load, preset, session, busy, toast, say, open, connect, leave, ensureSession, signOutSession, wallets, nicks, setNick, forget, clearDevice]);
 
   return <StoreCtx.Provider value={value}>{children}</StoreCtx.Provider>;
 }
