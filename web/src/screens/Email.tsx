@@ -13,12 +13,12 @@ export default function EmailScreen() {
 const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,255}\.[^\s@]{2,}$/;
 
 function View({ r }: { r: Review }) {
-  const { address, isOwner, session, ensureSession, say, leave, signOutSession } = useStore();
+  const { address, isOwner, session, ensureSession, say } = useStore();
   const [email, setEmail] = useState("");
   const [saved, setSaved] = useState<string | null>(null);
   const [weekly, setWeekly] = useState(true);
   const [alerts, setAlerts] = useState(true);
-  const [busy, setBusy] = useState<"" | "save" | "test" | "delete">("");
+  const [busy, setBusy] = useState<"" | "save" | "test">("");
   const [err, setErr] = useState<string | null>(null);
 
   useEffect(() => {
@@ -28,7 +28,7 @@ function View({ r }: { r: Review }) {
       .catch(() => {});
   }, [isOwner, session, address]);
 
-  const run = async (kind: "save" | "test" | "delete", fn: (token: string) => Promise<void>) => {
+  const run = async (kind: "save" | "test", fn: (token: string) => Promise<void>) => {
     setBusy(kind); setErr(null);
     try { const s = await ensureSession(); await fn(s.token); }
     catch (e) { setErr((e as Error).message); }
@@ -46,12 +46,6 @@ function View({ r }: { r: Review }) {
     const res = await api.sendTestEmail(address!, t);
     say(res.status === "sent" ? `Sample email sent to ${saved}.` : res.status === "dry_run" ? "Email is in test mode: stored, not sent." : "The email could not be sent. Try again.");
   });
-  const del = () => run("delete", async (t) => {
-    if (!window.confirm("Delete everything Phron stores about this wallet, including your email and saved rules?")) return;
-    await api.deleteMe(address!, t);
-    signOutSession(); say("Your data was deleted."); leave();
-  });
-
   const bad = r.today.filter((c) => c.status === "breach").length;
 
   return (
@@ -82,7 +76,7 @@ function View({ r }: { r: Review }) {
         <button className="btn btn-primary" style={{ marginTop: 12 }} disabled={busy !== "" || !email.trim()} onClick={() => save()}>
           {busy === "save" ? <><span className="spin" />Waiting for your wallet</> : isOwner ? "Save email" : "Sign in and save email"}
         </button>
-        <p className="cap" style={{ margin: "8px 0 0" }}>Phron only stores your email to send these messages. Delete it any time below.</p>
+        <p className="cap" style={{ margin: "8px 0 0" }}>Phron only stores your email to send these messages. You can delete it, with everything else Phron stores, from the You tab.</p>
         </div>
         <div className="col-r-mail">
         <div className="cap" style={{ margin: "0 0 8px" }}>What the weekly email looks like</div>
@@ -101,7 +95,6 @@ function View({ r }: { r: Review }) {
         </div>
         </div>
 
-        {isOwner && <button className="btn btn-ghost" style={{ marginTop: 24, color: "var(--bad-ink)" }} disabled={busy !== ""} onClick={del}>Delete everything Phron stores about me</button>}
         <Credit show={["data"]} />
         <Disclaimer />
       </main>

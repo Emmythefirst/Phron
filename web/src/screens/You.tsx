@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { api } from "../api";
 import { Avatar, Credit, Disclaimer, Top } from "../components/ui";
 import { short } from "../format";
 import { go } from "../router";
@@ -6,10 +7,11 @@ import { useStore } from "../store";
 import { useTheme, type ThemePref } from "../hooks";
 
 export default function You() {
-  const { address, isSample, isOwner, wallets, nicks, setNick, open, forget, signOutSession, clearDevice, review, say, startTour } = useStore();
+  const { address, isSample, isOwner, wallets, nicks, setNick, open, forget, signOutSession, clearDevice, review, say, startTour, ensureSession, leave } = useStore();
   const theme = useTheme();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
+  const [deleting, setDeleting] = useState(false);
   if (!address) { go("/connect"); return null; }
   const name = nicks[address] ?? short(address);
 
@@ -26,6 +28,17 @@ export default function You() {
     URL.revokeObjectURL(a.href);
   };
   const save = () => { setNick(address, draft); setEditing(false); };
+  // Ask first, then sign in with the wallet (so only its owner can do this), then delete. Nobody is left signed in if they back out.
+  const deleteAll = async () => {
+    if (!window.confirm("Delete everything Phron stores about this wallet: saved rules, daily checks, email and reports? This also removes the wallet from this device.")) return;
+    setDeleting(true);
+    try {
+      const s = await ensureSession();
+      await api.deleteMe(address, s.token);
+      signOutSession(); say("Your data was deleted."); leave();
+    } catch (e) { say((e as Error).message || "Could not delete. Try again."); }
+    finally { setDeleting(false); }
+  };
 
   return (
     <>
@@ -103,7 +116,7 @@ export default function You() {
               <h2 className="sec" style={{ marginBottom: 8 }}>Your data</h2>
               <div className="panel">
                 <button className="row rowbtn" onClick={download}><div className="grow1"><div className="rt">Download my data</div><div className="rs">Everything Phron computed for this address, as a JSON file</div></div></button>
-                <a className="row" href="#/email" style={{ minHeight: 64 }}><div className="grow1"><div className="rt">Delete what Phron stores about me</div><div className="rs">Saved rules, daily checks, email and reports. Needs you to sign in.</div></div><span className="sub chev">›</span></a>
+                <button className="row rowbtn" disabled={deleting} onClick={deleteAll}><div className="grow1"><div className="rt">{deleting ? "Deleting…" : "Delete what Phron stores about me"}</div><div className="rs">Saved rules, daily checks, email and reports on Phron's server. Asks you to sign in with your wallet. If you never signed in, there is nothing to delete.</div></div></button>
                 {isOwner && <button className="row rowbtn" onClick={() => { signOutSession(); say("Signed out of this wallet."); }}><div className="grow1"><div className="rt">Sign out</div><div className="rs">You can keep reading. Saving rules will ask you to sign in again.</div></div></button>}
                 <button className="row rowbtn" onClick={() => { if (window.confirm("Remove every saved wallet, name and cached review from this device?")) clearDevice(); }}><div className="grow1"><div className="rt" style={{ color: "var(--bad-ink)" }}>Clear this device</div><div className="rs">Removes saved wallets, names and cached reviews here. Nothing on the server changes.</div></div></button>
               </div>
