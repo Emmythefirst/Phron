@@ -10,7 +10,7 @@ export default function DataToggle() {
     window.location.reload();
   };
   return (
-    <div role="group" aria-label="Data set" style={{ position: "fixed", left: "50%", bottom: 8, translate: "-50% 0", zIndex: 100, display: "flex", gap: 2, padding: 3, borderRadius: 10, background: "#d9d9d9", font: "12px system-ui" }}>
+    <div role="group" aria-label="Data set" className="devdata" style={{ position: "fixed", left: "50%", translate: "-50% 0", zIndex: 100, display: "flex", gap: 2, padding: 3, borderRadius: 10, background: "#d9d9d9", font: "12px system-ui" }}>
       {MODES.map((m) => (
         <button key={m.id} onClick={() => pick(m.id)} aria-pressed={cur === m.id} style={{ border: 0, borderRadius: 8, padding: "5px 10px", font: "inherit", background: cur === m.id ? "#fff" : "transparent", color: "#111", cursor: "pointer" }}>{m.label}</button>
       ))}

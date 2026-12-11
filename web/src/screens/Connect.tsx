@@ -43,7 +43,7 @@ export default function Connect() {
         <form className="in formcard" style={{ ["--i" as string]: 1 }} onSubmit={submit}>
           <label className="lbl" htmlFor="addr" style={{ display: "block", marginBottom: 8 }}>Solana wallet address</label>
           <div className={error ? "field-wrap err" : "field-wrap"}>
-            <input id="addr" value={value} onChange={(e) => { setValue(e.target.value); setError(null); }} placeholder="Paste an address" autoComplete="off" autoCapitalize="off" spellCheck={false} aria-invalid={!!error} aria-describedby="addr-help" />
+            <input id="addr" value={value} onChange={(e) => { setValue(e.target.value); setError(null); }} placeholder="Paste an address" autoComplete="off" autoCapitalize="off" autoCorrect="off" enterKeyHint="go" spellCheck={false} aria-invalid={!!error} aria-describedby="addr-help" />
             <button type="button" className="badge b-mute" style={{ border: 0, cursor: "pointer", height: 32, padding: "0 12px", fontSize: 13 }} onClick={paste}>Paste</button>
           </div>
           {error ? <p id="addr-help" className="err-text" role="alert">{error}</p> : <p id="addr-help" className="cap" style={{ margin: "8px 0 0" }}>Starts with a letter or number, 32 to 44 characters.</p>}

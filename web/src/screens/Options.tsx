@@ -87,7 +87,7 @@ function View({ r, mint }: { r: Review; mint: string }) {
   return (
     <>
       <Top back={{ to: "/today", label: "Today" }} />
-      <main className="pad" style={{ paddingTop: 4 }}>
+      <main className="pad wide" style={{ paddingTop: 4 }}>
         <h1 className="h1">
           {allNoRoute ? <>No route to sell {symbol} was found. <span className="dim">So there is nothing to preview.</span></>
             : over ? <>{symbol} is {Math.round(h.sharePct - (limit ?? 0))} points over your limit. <span className="dim">What each option costs.</span></>
@@ -95,7 +95,7 @@ function View({ r, mint }: { r: Review; mint: string }) {
         </h1>
 
         {allNoRoute ? (
-          <div style={{ marginTop: 16, display: "flex", flexDirection: "column", gap: 12 }}>
+          <div className="noroute" style={{ marginTop: 16, display: "flex", flexDirection: "column", gap: 12 }}>
             <div className="note warn">
               Jupiter found no route for {symbol} at any size. Its {usd(h.paperUsd)} is a paper value
               {(h.priceStaleDays ?? 0) > 7 ? <> from a price that is {h.priceStaleDays} days old</> : null}, not money you can take out right now.
@@ -105,8 +105,8 @@ function View({ r, mint }: { r: Review; mint: string }) {
             <a className="btn btn-ghost" href="#/today">Leave it as it is</a>
           </div>
         ) : (
-          <>
-            <div style={{ marginTop: 16, display: "flex", flexDirection: "column", gap: 8 }} role="group" aria-label="Choose an option">
+          <div className="cols cols-opt">
+            <div className="col-l-opt" style={{ display: "flex", flexDirection: "column", gap: 8 }} role="group" aria-label="Choose an option">
               {opts.map((o, i) => {
                 const x = sc[o.id];
                 const cost = x && x !== "loading" && x.status === "ok" ? `${pct(x.exitCostPct)} · ${usd(x.paperUsd - x.receiveUsdc)}` : x === "loading" ? "…" : "n/a";
@@ -125,7 +125,8 @@ function View({ r, mint }: { r: Review; mint: string }) {
               })}
             </div>
 
-            <section className="card" style={{ marginTop: 16, padding: 16 }} aria-live="polite">
+            <div className="col-r-opt">
+            <section className="card" style={{ padding: 16 }} aria-live="polite">
               {s === "loading" || !s ? (
                 <><Skeleton h={16} w="60%" /><Skeleton h={6} mt={14} /><Skeleton h={100} mt={16} /></>
               ) : s.status !== "ok" ? (
@@ -165,7 +166,8 @@ function View({ r, mint }: { r: Review; mint: string }) {
                 </p>
               </div>
             )}
-          </>
+            </div>
+          </div>
         )}
         <Credit show={["quotes", "data"]} note="Quotes and price impact." />
         <Disclaimer />

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
-import { Badge, Credit, Disclaimer, Icon, Logo, Top } from "../components/ui";
+import { Badge, Credit, Disclaimer, Logo, Top } from "../components/ui";
 import { useStore } from "../store";
 import { ago, usd } from "../format";
 import { Gate } from "../components/ui";
@@ -57,17 +57,17 @@ function View({ r }: { r: Review }) {
   return (
     <>
       <Top back={{ to: "/rules", label: "Rules" }} />
-      <main className="pad" style={{ paddingTop: 4 }}>
+      <main className="pad wide" style={{ paddingTop: 4 }}>
         <h1 className="h1">Email and alerts. <span className="dim">One review a week. One alert a day at most.</span></h1>
 
-        <div className="panel" style={{ marginTop: 16 }}>
+        <div className="cols cols-mail">
+        <div className="col-l-mail">
+        <div className="panel">
           <div className="row" style={{ minHeight: 62 }}>
-            <span style={{ flex: "none", display: "flex", color: "var(--ink)" }}>{Icon.mail()}</span>
             <div className="grow1"><div className="rt">Weekly review</div><div className="rs">Mondays, a short summary of last week</div></div>
             <button className={weekly ? "sw on" : "sw"} role="switch" aria-checked={weekly} aria-label="Weekly review" onClick={() => { setWeekly(!weekly); if (saved) save(!weekly, alerts); }} />
           </div>
           <div className="row" style={{ minHeight: 62 }}>
-            <span style={{ flex: "none", display: "flex", color: "var(--ink)" }}>{Icon.bell()}</span>
             <div className="grow1"><div className="rt">Rule-break alerts</div><div className="rs">At most one a day</div></div>
             <button className={alerts ? "sw on" : "sw"} role="switch" aria-checked={alerts} aria-label="Rule-break alerts" onClick={() => { setAlerts(!alerts); if (saved) save(weekly, !alerts); }} />
           </div>
@@ -75,7 +75,7 @@ function View({ r }: { r: Review }) {
 
         <label className="lbl" htmlFor="em" style={{ display: "block", margin: "20px 0 8px" }}>Your email</label>
         <div className={err ? "field-wrap err" : "field-wrap"}>
-          <input id="em" type="email" inputMode="email" autoComplete="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} style={{ fontFamily: "Inter, system-ui, sans-serif", fontSize: 15 }} />
+          <input id="em" type="email" inputMode="email" autoComplete="email" autoCapitalize="off" enterKeyHint="done" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} className="sans" />
           {saved && saved === email.trim() && <Badge tone="ok">Saved</Badge>}
         </div>
         {err && <p className="err-text" role="alert">{err}</p>}
@@ -83,8 +83,9 @@ function View({ r }: { r: Review }) {
           {busy === "save" ? <><span className="spin" />Waiting for your wallet</> : isOwner ? "Save email" : "Sign in and save email"}
         </button>
         <p className="cap" style={{ margin: "8px 0 0" }}>Phron only stores your email to send these messages. Delete it any time below.</p>
-
-        <div className="cap" style={{ margin: "24px 0 8px" }}>What the weekly email looks like</div>
+        </div>
+        <div className="col-r-mail">
+        <div className="cap" style={{ margin: "0 0 8px" }}>What the weekly email looks like</div>
         <section className="card" style={{ padding: 16 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, fontWeight: 600, color: "var(--ink)" }}><Logo size={18} />Phron</div>
           <div className="h2" style={{ marginTop: 12, fontSize: 20, lineHeight: "24px" }}>{r.rings.kept} of {r.rings.total - Object.values(r.rings.rings).reduce((n, x) => n + x.unknownDays, 0)} rule-days kept <span className="dim">this week.</span></div>
@@ -97,6 +98,8 @@ function View({ r }: { r: Review }) {
           {busy === "test" ? <><span className="spin" />Sending</> : saved ? `Send a sample email to ${saved}` : "Save an email to send a sample"}
         </button>
         <p className="cap" style={{ margin: "8px 0 0" }}>Generated {ago(r.generatedAt)}.</p>
+        </div>
+        </div>
 
         {isOwner && <button className="btn btn-ghost" style={{ marginTop: 24, color: "#B42318" }} disabled={busy !== ""} onClick={del}>Delete everything Phron stores about me</button>}
         <Credit show={["data"]} />

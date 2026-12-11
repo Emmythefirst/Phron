@@ -71,7 +71,7 @@ a.row{transition:background-color 150ms var(--std)}
 .field{display:flex;align-items:center;height:48px;padding:0 14px;border-radius:10px;background:#fff;box-shadow:inset 0 0 0 1px var(--ctl);font-size:15px;color:var(--ink)}
 .sc40{transform:scaleX(.4)}.sc38{transform:scaleX(.38)}.sc0{transform:scaleX(0)}.sc76{transform:scaleX(.76)}
 .fill.sc40,.fill.sc38,.fill.sc0,.fill.sc76{width:100%;transition:transform 300ms var(--ease)}
-@media (hover:hover){
+@media (hover:hover) and (pointer:fine){
 a.row:hover{background:var(--surface)}
 .btn-primary:hover{background:var(--blue-h)}
 .btn-secondary:hover,.btn-ghost:hover{background:var(--surface2)}
@@ -94,7 +94,7 @@ body{background:var(--surface2);min-height:100dvh}
 .tab{text-decoration:none}
 button.tab{border:0;background:none;cursor:pointer}
 .addr{cursor:pointer;border:0;font-family:inherit}
-.addr:hover{background:var(--surface)}
+@media (hover:hover) and (pointer:fine){.addr:hover{background:var(--surface)}}
 .btn[disabled]{opacity:.5;cursor:not-allowed}
 .btn{text-decoration:none}
 a.btn{display:flex}
@@ -110,7 +110,7 @@ input.field:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 .note b{color:var(--ink);font-weight:500}
 .credit{margin:16px 0 0;font-size:12px;line-height:16px;color:var(--sub)}
 .credit a{color:var(--ink2);text-decoration:underline;text-underline-offset:2px;text-decoration-color:var(--line2)}
-.credit a:hover{color:var(--ink)}
+@media (hover:hover) and (pointer:fine){.credit a:hover{color:var(--ink)}}
 .credit.center{text-align:center}
 .skel{position:relative;overflow:hidden;border-radius:8px;background:var(--surface2)}
 .skel::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgb(255 255 255 / .75),transparent);transform:translateX(-100%)}
@@ -121,7 +121,7 @@ input.field:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .menu{position:absolute;right:20px;top:52px;z-index:30;min-width:220px;padding:6px;border-radius:12px;background:#fff;box-shadow:var(--md)}
 .menu button,.menu a{display:flex;align-items:center;width:100%;min-height:44px;padding:0 12px;border:0;border-radius:8px;background:none;font:inherit;font-size:14px;font-weight:500;color:var(--ink);cursor:pointer;text-align:left}
-.menu button:hover,.menu a:hover{background:var(--surface2)}
+@media (hover:hover) and (pointer:fine){.menu button:hover,.menu a:hover{background:var(--surface2)}}
 .seg-in{display:flex;align-items:center;gap:8px}
 .kv{display:flex;align-items:center;gap:12px;min-height:36px;padding:6px 0}
 .kv+.kv{border-top:1px solid var(--line)}
@@ -177,7 +177,7 @@ a.row:active{background:var(--surface2)}
 .ringrow{display:flex;align-items:center;gap:20px}
 .ringseg{transition:opacity 220ms var(--std)}
 .legrow{margin:-4px -6px;padding:4px 6px;border-radius:8px;outline-offset:0}
-@media (hover:hover){
+@media (hover:hover) and (pointer:fine){
   .legrow:hover{background:var(--surface2)}
 }
 
@@ -254,3 +254,49 @@ a.row:active{background:var(--surface2)}
 /* very large totals (eleven characters or more) step down so they never reach the list column */
 .big-long{font-size:34px;line-height:40px;overflow-wrap:anywhere}
 @media (min-width:900px){.big-long{font-size:44px;line-height:48px}}
+
+/* ======== phone: the platform layer ======== */
+html{-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+a,button,[role="button"],summary,label,select,input{touch-action:manipulation}
+/* controls are not content: no text selection or callout on long-press */
+button,[role="button"],.tab,.seg button,.opt,.sw,.btn{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+
+/* edge to edge (viewport-fit=cover): pad the fixed chrome away from the notch and home indicator */
+.top{padding-top:calc(12px + env(safe-area-inset-top, 0px));height:calc(60px + env(safe-area-inset-top, 0px))}
+.tabbar{bottom:calc(16px + env(safe-area-inset-bottom, 0px))}
+.toast{bottom:calc(96px + env(safe-area-inset-bottom, 0px))}
+.app{padding-bottom:calc(112px + env(safe-area-inset-bottom, 0px))}
+
+/* touch: iOS zooms the page into any input under 16px, and small targets are hard to hit */
+@media (pointer:coarse){
+  input,textarea,select,input.field,.field-wrap input,.rowinput{font-size:16px}
+  .rowinput{height:44px}
+  .seg button{height:44px}
+  .addr,.field-wrap .badge{position:relative}
+  .addr::after,.field-wrap .badge::after{content:"";position:absolute;inset:-6px}
+  .top a.back{min-width:44px}
+}
+@media (min-width:900px){
+  .top{padding-top:calc(16px + env(safe-area-inset-top, 0px));height:calc(72px + env(safe-area-inset-top, 0px))}
+  .tabbar{top:calc(14px + env(safe-area-inset-top, 0px));bottom:auto}
+  .toast{bottom:32px}
+}
+
+/* dev-only data switch: bottom centre on desktop, above the tab bar on phones */
+.devdata{bottom:8px}
+@media (max-width:899px){.devdata{bottom:calc(92px + env(safe-area-inset-bottom, 0px))}}
+
+.field-wrap input.sans{font-family:Inter,system-ui,sans-serif;font-size:15px}
+@media (pointer:coarse){.field-wrap input.sans{font-size:16px}}
+
+/* rules, options and email: two columns on desktop, the same order on a phone */
+.cols-rules,.cols-opt,.cols-mail{margin-top:16px}
+.col-r-rules,.col-r-opt,.col-r-mail{margin-top:16px}
+@media (min-width:900px){
+  .cols-rules,.cols-opt,.cols-mail{margin-top:28px}
+  .cols-rules{grid-template-columns:minmax(0,7fr) minmax(0,5fr)}
+  .cols-opt{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}
+  .cols-mail{grid-template-columns:minmax(0,6fr) minmax(0,6fr)}
+  .col-r-rules,.col-r-opt,.col-r-mail{margin-top:0;position:sticky;top:84px}
+  .noroute{max-width:560px}
+}

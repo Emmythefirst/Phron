@@ -54,9 +54,11 @@ function View({ r }: { r: Review }) {
   return (
     <>
       <Top />
-      <main className="pad">
+      <main className="pad wide">
         <h1 className="h1">Your rules. <span className="dim">Pick a preset, then adjust.</span></h1>
-        <div className="seg" role="group" aria-label="Preset" style={{ marginTop: 16 }}>
+        <div className="cols cols-rules">
+        <div className="col-l-rules">
+        <div className="seg" role="group" aria-label="Preset">
           {["careful", "balanced", "bold"].map((p) => (
             <button key={p} className={active === p ? "on" : ""} aria-pressed={active === p} onClick={() => pickPreset(p)} style={{ textTransform: "capitalize" }}>{p}</button>
           ))}
@@ -81,9 +83,10 @@ function View({ r }: { r: Review }) {
             );
           })}
         </div>
-
+        </div>
+        <div className="col-r-rules">
         {sug && sug.candidates.length > 0 && single != null && (
-          <section className="card" style={{ marginTop: 12, padding: "14px 16px" }}>
+          <section className="card" style={{ padding: "14px 16px" }}>
             <div className="rt">What a different single-token limit would have meant</div>
             <div className="rs" style={{ marginTop: 2, fontSize: 13, lineHeight: "18px" }}>Over the {sug.candidates[0].ofDays} days Phron looked at. This describes the past. It is not advice on where to set it.</div>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 10 }}>
@@ -104,6 +107,8 @@ function View({ r }: { r: Review }) {
         <p className="cap" style={{ margin: "8px 0 0", textAlign: "center" }}>
           {isOwner ? "Saved rules also drive your weekly email and alerts." : "Saving asks your wallet to sign a message. It costs nothing and cannot move funds."}
         </p>
+        </div>
+        </div>
         <Credit show={["data"]} />
         <Disclaimer />
       </main>
