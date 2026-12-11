@@ -7,7 +7,8 @@ import {
 } from "./engine/insights.ts";
 import { Flow, Holding, Snapshot, Swap, kindOf } from "./engine/types.ts";
 import { collapseSwaps, fetchBalances, fetchTrades, fetchTransfers, Transfer } from "./data/wallet.ts";
-import { DailyCloses, dailyCloses, dayStart, priceAtMidnight, priceAtTs, staleDays } from "./data/prices.ts";
+import { DailyCloses, dailyCloses, dayStart, priceAtMidnight, priceAtTs, solSparkline, sparkline, staleDays } from "./data/prices.ts";
+import { tokenImages } from "./data/tokenMeta.ts";
 import { ExitQuote, exitQuote } from "./data/jupiter.ts";
 import { TokenIndicators, tokenIndicators } from "./data/tokenFacts.ts";
 import { stats } from "./data/client.ts";
@@ -47,6 +48,10 @@ export interface HoldingView {
   exits: ExitQuote[]; // quarter, half, all (long-tail tokens only)
   indicators: TokenIndicators | null;
   facts: TokenFacts;
+  /** CoinGecko logo URL (allow-listed hosts only), null when none */
+  imageUrl: string | null;
+  /** last 14 daily closes for a trend line, null when stale or flat */
+  spark: number[] | null;
 }
 
 export interface WeekView {
@@ -64,7 +69,7 @@ export interface Review {
   generatedAt: string;
   rulesPreset: string;
   rules: Rules;
-  now: { totalUsd: number; holdings: HoldingView[]; unpriced: { token: string; symbol: string | null; balance: number }[] };
+  now: { totalUsd: number; holdings: HoldingView[]; unpriced: { token: string; symbol: string | null; balance: number; imageUrl: string | null }[] };
   rings: ReturnType<typeof summariseRings>;
   today: RuleCheck[];
   observations: Observation[];
@@ -179,6 +184,8 @@ export async function buildReview(address: string, opts: ReviewOptions = {}): Pr
     detail.set(h.token, { exits, ind });
   });
 
+  const images = await tokenImages(bal.holdings.filter((h) => h.balance > 0).map((h) => h.token).slice(0, 60));
+  const solSpark = bal.holdings.some((h) => h.balance > 0 && kindOf(h.token) === "sol") ? await solSparkline() : null;
   const factsNow: Record<string, TokenFacts> = {};
   const views: HoldingView[] = bal.holdings
     .filter((h) => h.balance > 0)
@@ -201,6 +208,8 @@ export async function buildReview(address: string, opts: ReviewOptions = {}): Pr
         sharePct: paper != null && total > 0 ? (paper / total) * 100 : null,
         priceStaleDays: kindOf(h.token) === "other" && c ? staleDays(c, now) : null,
         exits: d?.exits ?? [], indicators: d?.ind ?? null, facts,
+        imageUrl: images.get(h.token) ?? null,
+        spark: kindOf(h.token) === "sol" ? solSpark : kindOf(h.token) === "stable" || !c ? null : sparkline(c, now),
       };
     })
     .sort((a, b) => (b.paperUsd ?? -1) - (a.paperUsd ?? -1));
@@ -284,7 +293,7 @@ export async function buildReview(address: string, opts: ReviewOptions = {}): Pr
     now: {
       totalUsd: bal.totalUsd,
       holdings: views,
-      unpriced: bal.holdings.filter((h) => h.balance > 0 && h.priceUsd == null).map((h) => ({ token: h.token, symbol: h.symbol ?? null, balance: h.balance })),
+      unpriced: bal.holdings.filter((h) => h.balance > 0 && h.priceUsd == null).map((h) => ({ token: h.token, symbol: h.symbol ?? null, balance: h.balance, imageUrl: images.get(h.token) ?? null })),
     },
     rings: summariseRings(last7),
     today,

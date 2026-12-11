@@ -59,3 +59,38 @@ export function staleDays(c: DailyCloses, nowTs: number): number | null {
   const last = latestAtOrBefore(c, nowTs);
   return last ? Math.max(0, Math.floor((nowTs - last.at) / DAY)) : null;
 }
+
+/**
+ * The last `days` daily closes ending today, oldest first, for a tiny trend line.
+ * null when the price is stale (the token has not traded for over a week), when there are too few
+ * candles, or when nothing moved: a flat or dead line says nothing and is not drawn.
+ */
+export function sparkline(c: DailyCloses, nowTs: number, days = 14): number[] | null {
+  const stale = staleDays(c, nowTs);
+  if (stale == null || stale > 7) return null;
+  const today = dayStart(nowTs);
+  const out: number[] = [];
+  for (let i = days - 1; i >= 0; i--) {
+    const p = latestAtOrBefore(c, today - i * DAY);
+    if (p) out.push(p.price);
+  }
+  if (out.length < 5 || new Set(out).size < 2) return null;
+  return out;
+}
+
+let solCache: { at: number; v: number[] | null } | null = null;
+
+/** SOL's own trend line from CoinGecko's market chart (the wrapped-SOL pool has too few candles to draw one). */
+export async function solSparkline(): Promise<number[] | null> {
+  if (solCache && Date.now() - solCache.at < TTL) return solCache.v;
+  let v: number[] | null = null;
+  try {
+    const r = await cgGet("/coins/solana/market_chart", { vs_currency: "usd", days: 14, interval: "daily" });
+    const pts = (r.prices ?? []).map((p: [number, number]) => Number(p[1])).filter((n: number) => Number.isFinite(n) && n > 0);
+    v = pts.length >= 5 && new Set(pts).size >= 2 ? pts.slice(-14) : null;
+  } catch {
+    v = null;
+  }
+  solCache = { at: Date.now(), v };
+  return v;
+}

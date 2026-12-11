@@ -27,6 +27,9 @@ export interface Holding {
     firstPoolCreatedAt: number | null;
   };
   facts: { ageDays?: number; top10Pct?: number | null; exitCostPct?: number | null };
+  imageUrl?: string | null;
+  /** last 14 daily closes, null when stale or flat */
+  spark?: number[] | null;
 }
 
 export interface RuleCheck {
@@ -97,7 +100,7 @@ export interface Review {
   now: {
     totalUsd: number;
     holdings: Holding[];
-    unpriced: { token: string; symbol: string | null; balance: number }[];
+    unpriced: { token: string; symbol: string | null; balance: number; imageUrl?: string | null }[];
   };
   rings: { rings: Record<Ring, { keptDays: number; totalDays: number; unknownDays: number }>; kept: number; total: number };
   today: RuleCheck[];

@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Badge, Chevron, CountUp, Credit, Disclaimer, Gate, Legend, Rings, Top, lastSevenTs, ringDays } from "../components/ui";
-import { focusToken, nameList, needsALook } from "../copy";
-import { RING_COLOR, RING_NAME, ago, usd } from "../format";
+import { RULE_LABEL, RULE_ORDER, focusToken, nameList, needsALook } from "../copy";
+import { RING_COLOR, RING_NAME, ago, dateLabel, usd, weekday } from "../format";
+import { Scrubber } from "../components/Scrubber";
 import type { Review, Ring } from "../types";
 
 const RINGS: Ring[] = ["allocation", "exposure", "exitReady"];
@@ -12,8 +13,20 @@ export default function Today() {
 
 function View({ r }: { r: Review }) {
   const [hot, setHot] = useState<Ring | null>(null);
-  const days = ringDays(r);
-  const ts = lastSevenTs(r);
+  const latest = r.dayTs.length - 1;
+  const [end, setEnd] = useState(latest);
+  const [playing, setPlaying] = useState(false);
+  const isNow = end === latest;
+  const days = ringDays(r, end);
+  const ts = lastSevenTs(r, end);
+  useEffect(() => {
+    if (!playing) return;
+    const t = window.setInterval(() => setEnd((e) => Math.min(latest, e + 1)), 150);
+    return () => window.clearInterval(t);
+  }, [playing, latest]);
+  useEffect(() => { if (playing && end >= latest) setPlaying(false); }, [playing, end, latest]);
+  const scrub = (i: number) => { setPlaying(false); setEnd(i); };
+  const play = () => { if (!playing && end >= latest) setEnd(Math.min(6, latest)); setPlaying((p) => !p); };
   const looks = needsALook(r);
   const focus = focusToken(r);
   const known = RINGS.reduce((n, k) => n + days[k].filter((d) => d !== "unknown").length, 0);
@@ -33,12 +46,22 @@ function View({ r }: { r: Review }) {
             <p className="cap" style={{ marginTop: 12 }}>Add something to the wallet, or open a different address. Phron only reads public data.</p>
           </>
         ) : (
-          <h1 className="h1 in" style={{ ["--i" as string]: 0 }}>
-            <CountUp value={kept} /> of {known} rule-days kept.{" "}
-            <span className="dim">
-              {slipped > 0 ? <><span style={{ whiteSpace: "nowrap" }}><CountUp value={slipped} /> slipped</span> in the last 7 days.</> : unknown > 0 ? `${unknown} have no data yet.` : "Nothing slipped."}
-            </span>
-          </h1>
+          isNow ? (
+            <h1 className="h1 in" style={{ ["--i" as string]: 0 }}>
+              <CountUp value={kept} /> of {known} rule-days kept.{" "}
+              <span className="dim">
+                {slipped > 0 ? <><span style={{ whiteSpace: "nowrap" }}><CountUp value={slipped} /> slipped</span> in the last 7 days.</> : unknown > 0 ? `${unknown} have no data yet.` : "Nothing slipped."}
+              </span>
+            </h1>
+          ) : (
+            <>
+              <h1 className="h1">
+                {known === 0 ? "No rule was checked." : <><span className="num">{kept} of {known}</span> rule-days kept.</>}{" "}
+                <span className="dim">{known === 0 ? "Phron has no data for these days." : "Looking back at"} the 7 days to {weekday(ts[ts.length - 1])}, {dateLabel(ts[ts.length - 1])}.</span>
+              </h1>
+              <button className="linkbtn rt" style={{ minHeight: 44 }} onClick={() => scrub(latest)}>Back to today</button>
+            </>
+          )
         )}
 
         <div className="cols">
@@ -64,16 +87,43 @@ function View({ r }: { r: Review }) {
           </div>
           <Legend />
         </section>
-        {focus && (
+        {!noData && r.dayTs.length > 7 && (
+          <section className="card in" style={{ ["--i" as string]: 2, marginTop: 12, padding: 16 }}>
+            <Scrubber r={r} end={end} onChange={scrub} playing={playing} onPlay={play} />
+          </section>
+        )}
+        {focus && isNow && (
           <a className="btn btn-primary in" style={{ ["--i" as string]: 4, marginTop: 12 }} href={`#/options/${focus.token}`}>See options for {focus.symbol ?? "this token"}</a>
         )}
-        {!noData && <a className="row in" style={{ ["--i" as string]: 5, marginTop: 8, padding: "0 4px", minHeight: 44, borderRadius: 10 }} href="#/digest">
+        {!noData && isNow && <a className="row in" style={{ ["--i" as string]: 5, marginTop: 8, padding: "0 4px", minHeight: 44, borderRadius: 10 }} href="#/digest">
           <span className="grow1 rs" style={{ fontSize: 13 }}>Worth now <b className="num" style={{ color: "var(--ink)", fontWeight: 500 }}>{usd(r.now.totalUsd)}</b></span>
           <span className="rt" style={{ fontSize: 13, color: "var(--blue)" }}>Read this week's review</span>
         </a>}
         </div>
         <div className="col-r">
-        {!noData && <section className="in" style={{ ["--i" as string]: 2 }}>
+        {!noData && !isNow && (
+          <section>
+            <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", marginBottom: 8 }}>
+              <h2 className="sec">{weekday(r.dayTs[end])}, {dateLabel(r.dayTs[end])}</h2>
+              <span className="cap">How each rule did that day</span>
+            </div>
+            <div className="panel">
+              {RULE_ORDER.filter((k) => r.rules[k] != null).map((k) => {
+                const st = r.ruleHistories.find((h) => h.rule === k)?.days[end] ?? "unknown";
+                const meta = RULE_LABEL[k];
+                const lim = `${k === "minUsdcPct" || k === "minTokenAgeDays" ? "At least" : "At most"} ${r.rules[k]}${meta.unit === "%" ? "%" : " days"}`;
+                return (
+                  <div key={k} className="row" style={{ minHeight: 56 }}>
+                    <div className="grow1"><div className="rt">{meta.name}</div><div className="rs">{lim}</div></div>
+                    <Badge tone={st === "ok" ? "ok" : st === "breach" ? "bad" : "mute"}>{st === "ok" ? "Kept" : st === "breach" ? "Broken" : "No data"}</Badge>
+                  </div>
+                );
+              })}
+            </div>
+            <div className="note" style={{ marginTop: 12 }}>Earlier days are rebuilt from your trades and balances. Holder and exit data are only known for days Phron saved a check, so those days stay grey.</div>
+          </section>
+        )}
+        {!noData && isNow && <section className="in" style={{ ["--i" as string]: 2 }}>
           <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", marginBottom: 8 }}>
             <h2 className="sec">{looks.length ? "Needs a look" : "All within your rules"}</h2>
             <span className="cap">Updated {ago(r.generatedAt)}</span>
@@ -93,12 +143,12 @@ function View({ r }: { r: Review }) {
           )}
         </section>}
 
-        {notes.length > 0 && (
+        {isNow && notes.length > 0 && (
           <section className="in" style={{ ["--i" as string]: 3, marginTop: 12, display: "flex", flexDirection: "column", gap: 8 }}>
             {notes.map((o) => <div key={o.kind + o.token} className="note warn">{o.text}</div>)}
           </section>
         )}
-        {r.now.unpriced.length > 0 && (
+        {isNow && r.now.unpriced.length > 0 && (
           <div className="note in" style={{ ["--i" as string]: 3, marginTop: 8 }}>
             {r.now.unpriced.length} {r.now.unpriced.length === 1 ? "token has" : "tokens have"} no price ({nameList(r.now.unpriced.map((u) => u.symbol ?? "an unknown token"))}), so {r.now.unpriced.length === 1 ? "it is" : "they are"} left out of every total.
           </div>

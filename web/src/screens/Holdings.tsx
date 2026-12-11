@@ -1,4 +1,4 @@
-import { Badge, Credit, Disclaimer, Gate, Token, Top } from "../components/ui";
+import { Badge, Credit, Disclaimer, Gate, Spark, Token, Top } from "../components/ui";
 import { exitFor, priced } from "../copy";
 import { pct, usd } from "../format";
 import type { Holding, Review } from "../types";
@@ -59,7 +59,7 @@ function View({ r }: { r: Review }) {
               const w = Math.max(1, Math.min(100, h.sharePct));
               return (
                 <a key={h.token} className="row" href={`#/token/${h.token}`} style={{ minHeight: 76, padding: "12px 16px" }}>
-                  <Token symbol={h.symbol} kind={h.kind} />
+                  <Token symbol={h.symbol} kind={h.kind} src={h.imageUrl} />
                   <div className="grow1">
                     <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
                       <span className="rt">{h.symbol ?? "Unknown"}</span>
@@ -73,7 +73,8 @@ function View({ r }: { r: Review }) {
                       {limit != null && h.kind === "other" && <span className="tick" style={{ left: `${(limit / 100) * 150}px` }} />}
                     </div>
                   </div>
-                  <div style={{ textAlign: "right" }}>
+                  {h.spark && <Spark values={h.spark} />}
+                  <div className="amt">
                     <div className="rt num">{usd(h.paperUsd)}</div>
                     <div className="rs num" style={ex.tone === "bad" ? { color: "#B42318", fontWeight: 500 } : undefined}>{ex.text}</div>
                   </div>
@@ -82,7 +83,7 @@ function View({ r }: { r: Review }) {
             })}
             {r.now.unpriced.map((u) => (
               <div key={u.token} className="row" style={{ minHeight: 64, padding: "12px 16px" }}>
-                <Token symbol={u.symbol} />
+                <Token symbol={u.symbol} src={u.imageUrl} />
                 <div className="grow1"><div className="rt">{u.symbol ?? "Unknown token"}</div><div className="rs">No price found, so it is left out of every total.</div></div>
                 <Badge tone="mute">Unpriced</Badge>
               </div>

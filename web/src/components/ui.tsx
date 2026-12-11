@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { go, type Route } from "../router";
 import { useStore } from "../store";
-import { RING_COLOR, RING_NAME, RULE_RING, initial, short, tint, weekday } from "../format";
+import { RING_COLOR, RING_NAME, RULE_RING, initial, safeLogo, short, tint, weekday } from "../format";
 import type { Attribution, DayStatus, Review, Ring } from "../types";
 
 /* ---------- icons (same 20px stroke set as the design) ---------- */
@@ -182,9 +182,37 @@ export function Badge({ tone, children }: { tone: "ok" | "warn" | "bad" | "info"
   return <span className={`badge b-${tone}`}>{children}</span>;
 }
 
-export function Token({ symbol, kind, size = 36 }: { symbol: string | null; kind?: string; size?: number }) {
+export function Token({ symbol, kind, size = 36, src }: { symbol: string | null; kind?: string; size?: number; src?: string | null }) {
   const t = tint(symbol, kind);
-  return <span className="tok" style={{ background: t.bg, color: t.fg, width: size, height: size, ...(size > 36 ? { borderRadius: 12, fontSize: 17 } : null) }}>{initial(symbol)}</span>;
+  const logo = safeLogo(src);
+  const [failed, setFailed] = useState(false);
+  const round = size > 36 ? { borderRadius: 12, fontSize: 17 } : null;
+  if (logo && !failed) {
+    return (
+      <span className="tok tok-img" style={{ width: size, height: size, ...round }}>
+        <img src={logo} alt="" width={size} height={size} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setFailed(true)} />
+      </span>
+    );
+  }
+  return <span className="tok" style={{ background: t.bg, color: t.fg, width: size, height: size, ...round }}>{initial(symbol)}</span>;
+}
+
+/** Tiny price trend: the last 14 daily closes. Direction is shown by colour and spelled out for assistive tech. */
+export function Spark({ values, w = 72, h = 24 }: { values: number[]; w?: number; h?: number }) {
+  const min = Math.min(...values), max = Math.max(...values);
+  const span = max - min || 1;
+  const pad = 3;
+  const pts = values.map((v, i) => [pad + (i / (values.length - 1)) * (w - pad * 2), pad + (1 - (v - min) / span) * (h - pad * 2)]);
+  const first = values[0], last = values[values.length - 1];
+  const change = ((last - first) / first) * 100;
+  const color = change >= 0 ? "#0E7A2F" : "#B42318";
+  const [lx, ly] = pts[pts.length - 1];
+  return (
+    <svg className="spark" width={w} height={h} viewBox={`0 0 ${w} ${h}`} role="img" aria-label={`Price over the last ${values.length} days: ${change >= 0 ? "up" : "down"} ${Math.abs(change).toFixed(change > -10 && change < 10 ? 1 : 0)}%`}>
+      <polyline points={pts.map((p) => p.map((n) => n.toFixed(1)).join(",")).join(" ")} fill="none" stroke={color} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx={lx} cy={ly} r="2.2" fill={color} />
+    </svg>
+  );
 }
 
 export function Chevron() { return <span className="sub chev">{Icon.chevron()}</span>; }
@@ -244,10 +272,11 @@ export function Gate({ children, wide }: { children: (r: Review) => ReactNode; w
 export type RingDays = Record<Ring, DayStatus[]>;
 
 /** Last seven days per ring: breach if any rule of that ring broke, ok if any was checked, otherwise unknown. */
-export function ringDays(r: Review): RingDays {
+export function ringDays(r: Review, end: number = r.dayTs.length - 1): RingDays {
   const out: RingDays = { allocation: [], exposure: [], exitReady: [] };
-  const n = r.dayTs.length;
-  const idx = Array.from({ length: Math.min(7, n) }, (_, k) => n - Math.min(7, n) + k);
+  const hi = Math.max(0, Math.min(end, r.dayTs.length - 1));
+  const cnt = Math.min(7, hi + 1);
+  const idx = Array.from({ length: cnt }, (_, k) => hi - cnt + 1 + k);
   (Object.keys(out) as Ring[]).forEach((ring) => {
     out[ring] = idx.map((i) => {
       const s = r.ruleHistories.filter((h) => RULE_RING[h.rule] === ring).map((h) => h.days[i]);
@@ -258,7 +287,7 @@ export function ringDays(r: Review): RingDays {
   });
   return out;
 }
-export function lastSevenTs(r: Review): number[] { return r.dayTs.slice(-7); }
+export function lastSevenTs(r: Review, end: number = r.dayTs.length - 1): number[] { return r.dayTs.slice(Math.max(0, end - 6), end + 1); }
 
 const BROKEN = "#FFD3CE";
 const UNKNOWN = "#E4E4E7";

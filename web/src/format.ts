@@ -65,3 +65,15 @@ export function initial(symbol: string | null): string {
 }
 
 export const SOLANA_ADDRESS = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+
+const LOGO_HOSTS = new Set(["assets.geckoterminal.com", "coin-images.coingecko.com", "assets.coingecko.com"]);
+/** Only CoinGecko's own image hosts. The server filters too; the browser never loads an arbitrary token-metadata URL. */
+export function safeLogo(u: string | null | undefined): string | null {
+  if (!u) return null;
+  try {
+    const url = new URL(u);
+    return url.protocol === "https:" && LOGO_HOSTS.has(url.hostname) ? url.toString() : null;
+  } catch {
+    return null;
+  }
+}

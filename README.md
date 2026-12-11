@@ -36,6 +36,8 @@ Phron runs on the CoinGecko **Pro API** (Analyst plan, `https://pro-api.coingeck
 | `GET /onchain/networks/solana/tokens/{mint}/info` | Top-10 holder share, holder count, mint and freeze authority, for the Exposure ring. |
 | `GET /onchain/networks/solana/tokens/{mint}/pools` | Pool creation time, for token age. |
 | `GET /simple/price` | The USDC rate, so values can be shown in another currency. |
+| `GET /onchain/networks/solana/tokens/multi/{addresses}` | Token logos for every holding in one request (up to 30 tokens). Only CoinGecko's own image hosts are accepted. |
+| `GET /coins/solana/market_chart` | SOL's 14-day price line on the Holdings screen (the wrapped-SOL pool has too few candles to draw one). |
 
 Notes from using it for real:
 
@@ -106,6 +108,8 @@ The week maths, in one line each: performance = end value − start value − ne
 ## Privacy
 
 Reading a wallet needs only its public address. Phron stores data only for wallets that sign in: saved rules, daily rule checks, an optional email, and the reports it sent. **Delete everything Phron stores about me** on the Email screen removes it all in one step.
+
+Token logos load straight from CoinGecko's image servers, with no referrer sent, so CoinGecko sees your browser fetch them. If a logo is missing or fails, Phron shows the token's initial instead.
 
 ## Known limits
 

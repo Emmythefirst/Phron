@@ -65,7 +65,7 @@ function View({ r, mint }: { r: Review; mint: string }) {
       <Top back={{ to: "/holdings", label: "Holdings" }} />
       <main className="pad" style={{ paddingTop: 4 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-          <Token symbol={h.symbol} kind={h.kind} size={44} />
+          <Token symbol={h.symbol} kind={h.kind} size={44} src={h.imageUrl} />
           <div><div className="h2">{h.symbol ?? "Unknown token"}</div><div className="rs num">{usd(h.paperUsd)}, {pct(h.sharePct)} of your wallet</div></div>
         </div>
 
