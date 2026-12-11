@@ -8,7 +8,7 @@ import {
 import { Flow, Holding, Snapshot, Swap, kindOf } from "./engine/types.ts";
 import { evaluateHabits } from "./engine/rules.ts";
 import { collapseSwaps, fetchBalances, fetchTrades, fetchTransfers, Transfer } from "./data/wallet.ts";
-import { DailyCloses, STALE_AFTER_DAYS, dailyCloses, dayStart, lastClose, priceAtMidnight, priceAtTs, solHistory, solSparkline, sparkline, staleDays, priceHistory, PricePoint } from "./data/prices.ts";
+import { DailyCloses, STALE_AFTER_DAYS, dailyCloses, dayStart, lastClose, priceAtMidnight, priceAtTs, solHistory, solSparkline, sparkline, staleDays, priceHistory, PricePoint, changeSinceClose, solChangeSinceClose } from "./data/prices.ts";
 import { tokenImages } from "./data/tokenMeta.ts";
 import { ExitQuote, exitQuote } from "./data/jupiter.ts";
 import { TokenIndicators, tokenIndicators } from "./data/tokenFacts.ts";
@@ -55,6 +55,8 @@ export interface HoldingView {
   spark: number[] | null;
   /** daily closes for the last ~60 days (oldest first), null when the price is stale or flat */
   prices: PricePoint[] | null;
+  /** percent moved since yesterday's close (00:00 UTC); null for stablecoins and for tokens that did not trade yesterday */
+  changePct: number | null;
 }
 
 export interface WeekView {
@@ -236,6 +238,7 @@ export async function buildReview(address: string, opts: ReviewOptions = {}): Pr
         imageUrl: images.get(h.token) ?? null,
         prices: kindOf(h.token) === "sol" ? solHist : kindOf(h.token) === "stable" || !c ? null : priceHistory(c, now),
         spark: kindOf(h.token) === "sol" ? solSpark : kindOf(h.token) === "stable" || !c ? null : sparkline(c, now),
+        changePct: kindOf(h.token) === "sol" ? solChangeSinceClose(solHist, now, h.priceUsd) : kindOf(h.token) === "stable" || !c ? null : changeSinceClose(c, now, h.priceUsd),
       };
     })
     .sort((a, b) => (b.paperUsd ?? -1) - (a.paperUsd ?? -1));

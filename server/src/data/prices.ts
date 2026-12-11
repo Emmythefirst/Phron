@@ -105,6 +105,23 @@ export const STALE_AFTER_DAYS = 7;
 
 export interface PricePoint { ts: number; price: number }
 
+/**
+ * How far a price has moved since yesterday's close (00:00 UTC), in percent. Daily candles are all this has to go on,
+ * so it is "today so far", not a rolling 24 hours. null when yesterday has no candle (the token did not trade) or the live price is missing.
+ */
+export function changeSinceClose(c: DailyCloses, nowTs: number, live: number | null): number | null {
+  const prev = c.get(dayStart(nowTs) - DAY);
+  if (prev == null || prev <= 0 || live == null || !(live > 0)) return null;
+  return (live / prev - 1) * 100;
+}
+
+/** The same for SOL, from its daily market chart: the first point stamped today is the 00:00 UTC price, i.e. yesterday's close. */
+export function solChangeSinceClose(hist: PricePoint[] | null, nowTs: number, live: number | null): number | null {
+  const mid = hist?.find((p) => p.ts === dayStart(nowTs));
+  if (!mid || !(mid.price > 0) || live == null || !(live > 0)) return null;
+  return (live / mid.price - 1) * 100;
+}
+
 /** Up to `days` daily closes ending today, for a token price chart. null when the price is stale, thin or flat. */
 export function priceHistory(c: DailyCloses, nowTs: number, days = 60): PricePoint[] | null {
   const stale = staleDays(c, nowTs);

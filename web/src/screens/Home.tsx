@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 import { Badge, Chevron, CountUp, Credit, Disclaimer, Gate, Legend, Rings, Top, lastSevenTs, ringDays } from "../components/ui";
-import { RULE_LABEL, RULE_ORDER, focusToken, nameList, needsALook } from "../copy";
+import { RULE_LABEL, RULE_ORDER, focusToken, groupLooks, nameList, needsALook, staleSummary } from "../copy";
 import { RING_COLOR, RING_NAME, ago, dateLabel, usd, weekday } from "../format";
 import { Scrubber } from "../components/Scrubber";
 import { activeRings, dayLabelTs } from "../metrics";
-import { DayRules, RingDetail, StatTiles, WeekStrip } from "../components/HomeParts";
+import { DayRules, NoteGroup, RingDetail, StatTiles, WeekStrip } from "../components/HomeParts";
 import { Sheet } from "../components/Sheet";
 import type { Review, Ring } from "../types";
 
@@ -42,7 +42,11 @@ function View({ r }: { r: Review }) {
   const kept = rings.reduce((n, k) => n + days[k].filter((d) => d === "ok").length, 0);
   const unknown = rings.reduce((n, k) => n + days[k].filter((d) => d === "unknown").length, 0);
   const slipped = known - kept;
-  const notes = r.observations.filter((o) => o.kind === "stale_price" || o.kind === "no_route");
+  const groups = groupLooks(looks);
+  const stale = staleSummary(r);
+  // "no sell route" already has its own row above when the exit-cost rule is on; only say it here for tokens that row does not cover
+  const covered = new Set(looks.filter((l) => l.variant === "no_route").map((l) => l.token));
+  const routeNotes = r.observations.filter((o) => o.kind === "no_route" && o.token && !covered.has(o.token));
   const noData = r.now.holdings.length === 0 && r.now.unpriced.length === 0;
 
   return (
@@ -134,12 +138,25 @@ function View({ r }: { r: Review }) {
           </div>
           {looks.length > 0 ? (
             <div className="panel">
-              {looks.map((l) => (
-                <a key={l.key} className="row" href={`#${l.to}`} style={{ minHeight: 56 }}>
-                  <div className="grow1"><div className="rt">{l.title}</div><div className="rs">{l.sub}</div></div>
-                  <Badge tone={l.tone}>{RING_NAME[l.ring]}</Badge>
+              {groups.map((g) => g.items.length === 1 ? (
+                <a key={g.key} className="row" href={`#${g.to}`} style={{ minHeight: 56 }}>
+                  <div className="grow1"><div className="rt">{g.title}</div><div className="rs">{g.sub}</div></div>
+                  <Badge tone={g.tone}>{RING_NAME[g.ring]}</Badge>
                   <Chevron />
                 </a>
+              ) : (
+                <details key={g.key} className="lookgrp">
+                  <summary className="row" style={{ minHeight: 56 }}>
+                    <div className="grow1"><div className="rt">{g.title}</div><div className="rs">{g.sub}</div></div>
+                    <Badge tone={g.tone}>{RING_NAME[g.ring]}</Badge>
+                    <Chevron />
+                  </summary>
+                  <div className="lookkids">
+                    {g.items.map((i) => (
+                      <a key={i.key} className="row" href={`#${i.to}`}><span className="grow1 rt">{i.name}</span><span className="rs num">{i.detail}</span><Chevron /></a>
+                    ))}
+                  </div>
+                </details>
               ))}
             </div>
           ) : (
@@ -147,9 +164,22 @@ function View({ r }: { r: Review }) {
           )}
         </section>}
 
-        {!showDay && notes.length > 0 && (
+        {!showDay && (stale.n > 0 || routeNotes.length > 0) && (
           <section className="in" style={{ ["--i" as string]: 3, marginTop: 12, display: "flex", flexDirection: "column", gap: 8 }}>
-            {notes.map((o) => <div key={o.kind + o.token} className="note warn">{o.text}</div>)}
+            {stale.n > 0 && (
+              <NoteGroup
+                text={`${stale.rows[0].name} has not traded for ${stale.rows[0].days} days, so its ${usd(stale.rows[0].usd)} is the last known price, not a current one.`}
+                summary={`${stale.n} tokens have not traded for over a week. Their ${usd(stale.totalUsd)} is the last known price, not a current one.`}
+                rows={stale.rows.map((x) => ({ key: x.token, to: `/token/${x.token}`, left: x.name, right: `${x.days} days, ${usd(x.usd)}` }))}
+              />
+            )}
+            {routeNotes.length > 0 && (
+              <NoteGroup
+                text={routeNotes[0].text}
+                summary={`${routeNotes.length} tokens have no sell route found right now. Paper value is not exit value.`}
+                rows={routeNotes.map((o) => ({ key: o.token ?? "", to: `/token/${o.token}`, left: o.symbol ?? "An unknown token", right: usd(o.values?.paperUsd ?? 0) }))}
+              />
+            )}
           </section>
         )}
         {!showDay && r.now.unpriced.length > 0 && (

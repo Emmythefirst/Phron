@@ -2,10 +2,10 @@ import { describe, expect, it } from "vitest";
 import { NarrationFacts, narrate, templateNarration, validateNarration } from "./narration.ts";
 
 const facts: NarrationFacts = {
-  week: { start: "2026-12-03", end: "2026-12-10" },
-  startValueUsd: 250, endValueUsd: 240.5, performanceUsd: -9.5, marketEffectUsd: -12, tradingEffectNetUsd: 2.5, executionCostUsd: 0.4,
-  lockedInUsd: 1.2, onPaperUsd: -10.7, swapsThisWeek: 2, depositsOrWithdrawals: 0, unpricedTokens: 1, rulesKept: 12, rulesTotal: 21,
-  observations: [{ text: "WENX is 99.8% of your wallet. Your rule is 20.0%." }],
+  week: { start: "Dec 3", end: "Dec 9" },
+  ruleDaysKept: 12, ruleDaysChecked: 15,
+  startValueUsd: 250, endValueUsd: 1240.5, performanceUsd: -9.5,
+  swapsThisWeek: 2, depositsOrWithdrawals: 0, unpricedTokens: 1,
 };
 
 const fake = (text: string, stop = "end_turn") => ({ messages: { create: async () => ({ stop_reason: stop, content: [{ type: "text", text }] }) } }) as any;
@@ -14,8 +14,17 @@ describe("narration", () => {
   it("the template passes its own validation", () => {
     expect(validateNarration(templateNarration(facts), facts)).toBeNull();
   });
+  it("leads with rule-days and writes money with thousands separators", () => {
+    const t = templateNarration(facts);
+    expect(t.startsWith("You kept 12 of 15 rule-days")).toBe(true);
+    expect(t).toContain("$1,240.50");
+    expect(t).not.toContain("$1240");
+  });
+  it("accepts a note that writes a number with a thousands separator", () => {
+    expect(validateNarration("You kept 12 of 15 rule-days. The priced wallet went from $250.00 to $1,240.50. This is information about your own wallet, not financial advice.", facts)).toBeNull();
+  });
   it("accepts a faithful model note", async () => {
-    const t = "Your wallet moved from $250.00 to $240.50 this week. Market prices took $12.00 off, while your 2 swaps added $2.50 versus holding (hindsight). This is information about your own wallet, not financial advice.";
+    const t = "Your wallet moved from $250.00 to $1,240.50 this week. You made 2 swaps. This is information about your own wallet, not financial advice.";
     const r = await narrate(facts, fake(t));
     expect(r.source).toBe("claude");
     expect(r.text).toBe(t);

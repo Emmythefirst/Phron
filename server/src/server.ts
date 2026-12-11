@@ -3,7 +3,7 @@ import express, { NextFunction, Request, Response } from "express";
 import cors from "cors";
 import { fileURLToPath } from "node:url";
 import { Review } from "./review.ts";
-import { PRESETS } from "./engine/rules.ts";
+import { PRESETS, knownRuleDays } from "./engine/rules.ts";
 import { CgError } from "./data/client.ts";
 import { migrate } from "./db/db.ts";
 import { createNonce, requireOwner, verifySignIn } from "./auth.ts";
@@ -97,6 +97,7 @@ app.get("/api/timeline/:address", limit(30), wrap(async (req, res) => {
   res.json({ events: r.events, ruleHistories: r.ruleHistories, dayTs: r.dayTs, suggestions: r.suggestions });
 }));
 
+// A written note is kept for an hour. A plain fallback (a failed request, say) is only kept for a minute so the next visit tries again.
 const narrationCache = new Map<string, { at: number; v: NarrationResult & { facts: unknown } }>();
 app.get("/api/narration/:address", limit(10), wrap(async (req, res) => {
   const a = addr(req, res); if (!a) return;
@@ -104,7 +105,7 @@ app.get("/api/narration/:address", limit(10), wrap(async (req, res) => {
   const facts = factsForLastWeek(r);
   const key = `${a}:${facts.week.start}:${r.rulesPreset}:${r.rings.kept}`;
   const hit = narrationCache.get(key);
-  if (hit && Date.now() - hit.at < 3600_000) return res.json(hit.v);
+  if (hit && Date.now() - hit.at < (hit.v.source === "claude" ? 3600_000 : 60_000)) return res.json(hit.v);
   const v = { ...(await narrate(facts)), facts };
   narrationCache.set(key, { at: Date.now(), v });
   res.json(v);
@@ -177,7 +178,7 @@ app.post("/api/track/:address", requireOwner, limit(10), wrap(async (req, res) =
   dropCache(a);
   const r = await getReview(a);
   await saveDay(a, r);
-  res.json({ saved: true, rulesKept: r.rings.kept, of: r.rings.total });
+  res.json({ saved: true, rulesKept: r.rings.kept, of: knownRuleDays(r.rings) });
 }));
 
 app.put("/api/email/:address", requireOwner, wrap(async (req, res) => {

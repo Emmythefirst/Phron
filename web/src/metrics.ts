@@ -41,6 +41,15 @@ export function windowTally(r: Review, end: number): { kept: number; known: numb
   return { kept, known };
 }
 
+/**
+ * The day index a weekly review is counted to. The newest week runs to today so it agrees with Home; an older week ends at the
+ * midnight that closes it.
+ */
+export function weekEndIndex(r: Review, weekIdx: number): number {
+  if (weekIdx >= r.weeks.length - 1) return r.dayTs.length - 1;
+  return Math.max(0, r.dayTs.findIndex((t) => t >= r.weeks[weekIdx].endTs));
+}
+
 /** This window against the one before it. `prev` is null when there is not a full earlier window to compare with. */
 export function weekCompare(r: Review, end: number) {
   const cur = windowTally(r, end);
@@ -161,4 +170,32 @@ export function ruleStreaks(r: Review, rule: string, end = r.dayTs.length - 1) {
   let current = 0;
   for (let i = Math.min(end, days.length - 1); i >= 0 && days[i] === "ok"; i--) current++;
   return { current, best, kept: days.filter((d) => d === "ok").length, broken: days.filter((d) => d === "breach").length, checked: days.filter((d) => d !== "unknown").length };
+}
+
+/**
+ * What the wallet moved since yesterday's close, from the tokens that have a price move to go on.
+ * Stablecoins count as flat. Returns null when less than 60% of the wallet's value can be measured, because a figure
+ * built from a sliver of the wallet would read as more than it is.
+ */
+export function todayMove(r: Review): { usd: number; pct: number } | null {
+  let total = 0, covered = 0, delta = 0;
+  for (const h of r.now.holdings) {
+    if (h.paperUsd == null || h.priceUsd == null) continue;
+    total += h.paperUsd;
+    if (h.kind === "stable") { covered += h.paperUsd; continue; }
+    if (h.changePct == null) continue;
+    covered += h.paperUsd;
+    delta += h.paperUsd - h.paperUsd / (1 + h.changePct / 100);
+  }
+  if (total <= 0 || covered / total < 0.6) return null;
+  const before = total - delta;
+  return { usd: delta, pct: before > 0 ? (delta / before) * 100 : 0 };
+}
+
+/** Balances under a dollar: dust that crowds the list. Anything over a limit stays visible whatever its size. */
+export const SMALL_USD = 1;
+export function isSmall(h: { paperUsd: number; kind: string; sharePct: number }, limit: number | null): boolean {
+  if (h.kind !== "other") return false;
+  if (limit != null && h.sharePct > limit) return false;
+  return h.paperUsd < SMALL_USD;
 }

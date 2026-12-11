@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
 import { Badge, Cells, Credit, Disclaimer, Gate, Skeleton, Top, ringDays } from "../components/ui";
+import { activeRings, weekCompare, weekEndIndex } from "../metrics";
 import { focusToken } from "../copy";
 import { MINUS, RING_NAME, dateLabel, usd } from "../format";
 import { useStore } from "../store";
-import type { Narration, Review, Ring } from "../types";
+import type { Narration, Review } from "../types";
 
 export default function Digest({ week }: { week?: number }) {
   return <Gate>{(r) => (r.weeks.length === 0 ? <NoWeeks /> : <View r={r} week={week} />)}</Gate>;
@@ -33,12 +34,21 @@ function View({ r, week }: { r: Review; week?: number }) {
   const [nar, setNar] = useState<Narration | "loading" | null>("loading");
   const w = r.weeks[idx];
   const x = w.result;
-  const days = ringDays(r);
+  const latest = idx === r.weeks.length - 1;
+  // The newest week is counted to today, exactly like Home, so the two screens always agree. Older weeks end at their own midnight.
+  const end = weekEndIndex(r, idx);
+  const rings = activeRings(r);
+  const days = ringDays(r, end);
+  const cmp = weekCompare(r, end);
+  const slipped = cmp.known - cmp.kept;
+  const diff = cmp.prev ? cmp.kept - cmp.prev.kept : null;
+  const lastDay = dateLabel(w.endTs - 1);
+  const period = latest ? "in the last 7 days" : `in the week of ${dateLabel(w.startTs)} to ${lastDay}`;
   const focus = focusToken(r);
   const added = x.inflowsUsd - x.outflowsUsd;
   const delta = x.endValueUsd - x.startValueUsd;
   const quiet = Math.abs(x.performanceUsd) < 0.005 && w.swaps === 0 && Math.abs(added) < 0.005;
-  const latest = idx === r.weeks.length - 1;
+  const nowDiffers = latest && Math.abs(r.now.totalUsd - x.endValueUsd) > Math.max(1, r.now.totalUsd * 0.02);
 
   useEffect(() => {
     if (!address) return;
@@ -52,7 +62,6 @@ function View({ r, week }: { r: Review; week?: number }) {
       <Top back={{ to: "/insights", label: "Insights" }} />
       <main className="pad" style={{ paddingTop: 4 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-          <h1 className="sr">Weekly review</h1>
           <Badge tone="mute">{isSample ? "Sample wallet" : "Weekly review"}</Badge>
           <label className="cap" htmlFor="wk" style={{ marginLeft: "auto" }}>Week of</label>
           <select id="wk" value={idx} onChange={(e) => setIdx(Number(e.target.value))} style={{ height: 36, border: 0, borderRadius: 8, background: "var(--surface2)", padding: "0 8px", font: "inherit", fontSize: 13, color: "var(--ink)" }}>
@@ -63,27 +72,56 @@ function View({ r, week }: { r: Review; week?: number }) {
         </div>
 
         <div className="in" style={{ ["--i" as string]: 0, marginTop: 12 }}>
-          <div className="lbl sub" style={{ fontWeight: 400 }}>{latest ? "Worth now" : "Worth at the end of that week"}</div>
-          <div className="big">{usd(latest ? r.now.totalUsd : x.endValueUsd)}</div>
-          {latest && Math.abs(r.now.totalUsd - x.endValueUsd) > Math.max(1, r.now.totalUsd * 0.02) && (
-            <p className="cap" style={{ margin: "4px 0 0" }}>Worth now uses today's price. The week below uses each token's last daily close, so a token that stopped trading can differ ({usd(x.endValueUsd)} at the end of the week).</p>
+          <h1 className="h1" style={{ margin: 0, textWrap: "balance" }}>
+            {cmp.known === 0 ? "No rule could be checked." : <><span className="num">{cmp.kept} of {cmp.known}</span> rule-days kept.</>}{" "}
+            <span className="dim">{cmp.known === 0 ? "Phron has no data for these days." : slipped > 0 ? <><span style={{ whiteSpace: "nowrap" }}>{slipped} slipped</span> {period}.</> : `Nothing slipped ${period}.`}</span>
+          </h1>
+          {diff != null && cmp.known > 0 && (
+            <p style={{ margin: "8px 0 0", fontSize: 15, lineHeight: "22px", color: "var(--ink2)" }}>
+              {diff > 0 ? <b style={{ color: "var(--ok-ink)", fontWeight: 500 }}>Up {diff}</b> : diff < 0 ? <b style={{ color: "var(--bad-ink)", fontWeight: 500 }}>Down {-diff}</b> : <b style={{ fontWeight: 500 }}>The same</b>} on the week before ({cmp.prev!.kept} of {cmp.prev!.known}).
+            </p>
           )}
+        </div>
+
+        <div className="panel in" style={{ ["--i" as string]: 1, marginTop: 16 }}>
+          {rings.map((k) => {
+            const d = days[k];
+            const kept = d.filter((s) => s === "ok").length;
+            const known = d.filter((s) => s !== "unknown").length;
+            return (
+              <div key={k} className="row" style={{ minHeight: 48 }}>
+                <span className="grow1 rt" style={{ fontWeight: 400, color: "var(--ink2)" }}>{RING_NAME[k]}</span>
+                <Cells days={d} label={`${RING_NAME[k]}: ${kept} of ${known || 7} days kept`} />
+                <span className="num rt" style={{ width: 36, textAlign: "right" }}>{known ? `${kept}/${known}` : "n/a"}</span>
+              </div>
+            );
+          })}
+        </div>
+
+        <section className="card in" style={{ ["--i" as string]: 2, marginTop: 16, padding: 16 }} aria-live="polite">
+          <div className="cap" style={{ marginBottom: 8 }}>In plain words</div>
+          {!latest ? <p className="cap" style={{ margin: 0 }}>The written note covers the newest week only. The numbers for this week are on this page.</p> :
+            nar === "loading" ? (<><Skeleton h={14} /><Skeleton h={14} w="92%" mt={8} /></>) :
+            nar ? (<><p style={{ margin: 0, fontSize: 15, lineHeight: "22px", color: "var(--ink2)", maxWidth: "62ch", textWrap: "pretty" }}>{nar.text}</p>
+              <div style={{ marginTop: 10 }}><Badge tone="mute">{nar.source === "claude" ? "Written by Claude from verified numbers" : "Plain summary"}</Badge></div></>) :
+              <p className="cap" style={{ margin: 0 }}>The written summary is not available right now. The numbers below are.</p>}
+        </section>
+
+        <h2 className="sec" style={{ marginTop: 32 }}>What the money did</h2>
+        <div className="in" style={{ ["--i" as string]: 3, marginTop: 8 }}>
+          <div className="lbl sub" style={{ fontWeight: 400 }}>Worth at the end of {lastDay}</div>
+          <div className="big">{usd(x.endValueUsd)}</div>
           <p style={{ margin: "6px 0 0", fontSize: 15, lineHeight: "22px", color: "var(--ink2)" }}>
             {quiet ? "A quiet week. Nothing moved beyond price changes." : (
               <>{delta >= 0 ? "Up" : "Down"} {usd(Math.abs(delta))} over the week.{Math.abs(added) >= 0.005 ? <> You {added > 0 ? "added" : "withdrew"} {usd(Math.abs(added))}, and your holdings {x.performanceUsd >= 0 ? "gained" : "lost"} {usd(Math.abs(x.performanceUsd))}.</> : <> Your holdings {x.performanceUsd >= 0 ? "gained" : "lost"} {usd(Math.abs(x.performanceUsd))}.</>}</>
             )}
           </p>
+          {nowDiffers && (
+            <p className="cap" style={{ margin: "6px 0 0" }}>Worth now is {usd(r.now.totalUsd)}. This review stops at the end of {lastDay}, so newer trades and today's prices are not in it.</p>
+          )}
         </div>
 
-        <section className="card in" style={{ ["--i" as string]: 1, marginTop: 16, padding: 16 }} aria-live="polite">
-          <div className="cap" style={{ marginBottom: 8 }}>In plain words</div>
-          {nar === "loading" ? (<><Skeleton h={14} /><Skeleton h={14} w="92%" mt={8} /><Skeleton h={14} w="70%" mt={8} /></>) :
-            nar ? (<><p style={{ margin: 0, fontSize: 14, lineHeight: "21px", color: "var(--ink2)" }}>{nar.text}</p>
-              <div style={{ marginTop: 10 }}><Badge tone="mute">{nar.source === "claude" ? "Written by Claude from verified numbers" : "Plain summary"}</Badge></div></>) :
-              <p className="cap" style={{ margin: 0 }}>The written summary is not available right now. The numbers below are.</p>}
-        </section>
-
-        <div className="panel in" style={{ ["--i" as string]: 2, marginTop: 16, display: "grid", gridTemplateColumns: "repeat(4,minmax(0,1fr))" }}>
+        <div className="panel in" style={{ ["--i" as string]: 3, marginTop: 16, display: "grid", gridTemplateColumns: "repeat(4,minmax(0,1fr))" }}>
           {[
             { k: "Start", v: usd(x.startValueUsd), c: undefined },
             { k: "Added", v: signed(added), c: added > 0.005 ? "var(--ok-ink)" : undefined },
@@ -117,22 +155,6 @@ function View({ r, week }: { r: Review; week?: number }) {
         <div style={{ display: "grid", gridTemplateColumns: "repeat(2,minmax(0,1fr))", gap: 8, marginTop: 8 }}>
           <div className="card" style={{ padding: "14px 16px" }}><div className="rs">Locked in</div><div className="num" style={{ fontSize: 24, lineHeight: "28px", fontWeight: 500, color: tone(w.pnl.lockedInUsd), letterSpacing: "-.03em" }}>{signed(w.pnl.lockedInUsd)}</div><div className="rs" style={{ marginTop: 2 }}>From what you sold</div></div>
           <div className="card" style={{ padding: "14px 16px" }}><div className="rs">On paper</div><div className="num" style={{ fontSize: 24, lineHeight: "28px", fontWeight: 500, color: "var(--ink)", letterSpacing: "-.03em" }}>{signed(w.pnl.onPaperUsd)}</div><div className="rs" style={{ marginTop: 2 }}>Tokens you still hold</div></div>
-        </div>
-
-        <h2 className="sec" style={{ marginTop: 32 }}>Your rules, last 7 days</h2>
-        <div className="panel" style={{ marginTop: 8 }}>
-          {(["allocation", "exposure", "exitReady"] as Ring[]).map((k) => {
-            const d = days[k];
-            const kept = d.filter((s) => s === "ok").length;
-            const known = d.filter((s) => s !== "unknown").length;
-            return (
-              <div key={k} className="row" style={{ minHeight: 48 }}>
-                <span className="grow1 rt" style={{ fontWeight: 400, color: "var(--ink2)" }}>{RING_NAME[k]}</span>
-                <Cells days={d} label={`${RING_NAME[k]}: ${kept} of ${known || 7} days kept`} />
-                <span className="num rt" style={{ width: 36, textAlign: "right" }}>{known ? `${kept}/${known}` : "n/a"}</span>
-              </div>
-            );
-          })}
         </div>
 
         {x.unpriced.length > 0 && (

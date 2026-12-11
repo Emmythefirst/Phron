@@ -1,4 +1,4 @@
-import { Badge } from "./ui";
+import { Badge, Chevron } from "./ui";
 import { RULE_LABEL, RULE_ORDER, limitText } from "../copy";
 import { RULE_RING, dateLabel, usd, weekday } from "../format";
 import { dayLabelTs, exitSummary, dayState, streaks, weekCompare } from "../metrics";
@@ -123,5 +123,23 @@ export function DayRules({ r, i }: { r: Review; i: number }) {
         );
       })}
     </div>
+  );
+}
+
+/**
+ * A heads-up that can cover many tokens. One token reads as a plain note; several fold into one line that opens to the list,
+ * so a wallet with fifteen dormant tokens does not push everything else off the screen.
+ */
+export function NoteGroup({ text, summary, rows }: { text: string; summary: string; rows: { key: string; to: string; left: string; right: string }[] }) {
+  if (rows.length <= 1) return <div className="note warn">{text}</div>;
+  return (
+    <details className="note warn grp">
+      <summary><span>{summary}</span><Chevron /></summary>
+      <div className="grpkids">
+        {rows.map((x) => (
+          <a key={x.key} className="grprow" href={`#${x.to}`}><span className="grow1">{x.left}</span><span className="num">{x.right}</span></a>
+        ))}
+      </div>
+    </details>
   );
 }

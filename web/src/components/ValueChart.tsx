@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { dateLabel, usd } from "../format";
+import { MINUS, dateLabel, usd } from "../format";
 import { dayLabelTs } from "../metrics";
 import type { Review } from "../types";
 import { Plot } from "./Plot";
@@ -15,7 +15,7 @@ const RANGES: { id: Range; label: string; days: number }[] = [
  * Paper value over time. The exit value is only known for today (past exit quotes do not exist), so it is one marker,
  * not a second line. Move over the chart, or use the arrow keys, to read any day.
  */
-export function ValueChart({ r, exit }: { r: Review; exit: number }) {
+export function ValueChart({ r, exit, today }: { r: Review; exit: number; today?: { usd: number; pct: number } | null }) {
   const [range, setRange] = useState<Range>("all");
   const [hover, setHover] = useState<number | null>(null);
   const all = r.dayValues ?? [];
@@ -41,6 +41,9 @@ export function ValueChart({ r, exit }: { r: Review; exit: number }) {
             {hover == null || shown !== 0
               ? <><b className={change >= 0 ? "up" : "down"}>{trend} {change === 0 ? "" : usd(Math.abs(change))}</b> since {dayName(0)}</>
               : "The start of this range"}
+            {hover == null && today && Math.abs(today.usd) >= 0.005 && (
+              <span className="vc-today" title="Since yesterday's close, 00:00 UTC"> · Today <b className={today.usd >= 0 ? "up" : "down"}>{today.usd >= 0 ? "+" : MINUS}{usd(Math.abs(today.usd))} ({today.usd >= 0 ? "+" : MINUS}{Math.abs(today.pct).toFixed(1)}%)</b></span>
+            )}
           </div>
         </div>
         <div className="seg" role="group" aria-label="Range">

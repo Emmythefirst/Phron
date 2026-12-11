@@ -65,6 +65,13 @@ export interface Look {
   token?: string;
   tone: "bad" | "warn";
   to: string;
+  rule: RuleKey;
+  /** splits one rule into kinds that read differently: a token with no sell route is not a token that costs too much to sell */
+  variant: string;
+  limit: number | null;
+  name: string;
+  /** the one short figure shown beside the token when its row is opened inside a group */
+  detail: string;
 }
 
 /** The breaches of today's check, in the person's own words and limits. */
@@ -98,7 +105,13 @@ export function needsALook(r: Review): Look[] {
       case "maxAuthorityPct": title = `${pct(v)} of your wallet is in tokens the creator can still mint or freeze`; sub = `Your limit is ${pct(lim, 0)}. An observed fact, not a rating`; break;
     }
     if (!title) { title = `${RULE_LABEL[c.rule].name} is outside your limit`; sub = limitText(c.rule, lim); }
-    out.push({ key: `${c.rule}:${c.token ?? ""}`, title, sub, ring, token: c.token, tone: ring === "allocation" ? "bad" : "warn", to });
+    const variant = c.rule === "maxExitCostPct" && h?.exits.every((e) => e.status === "no_route") ? "no_route" : "";
+    const detail = variant === "no_route" ? `${usd(h?.paperUsd ?? 0)} on paper`
+      : c.rule === "minTokenAgeDays" ? `${Math.round(v)} days old`
+      : c.rule === "minLiquidityUsd" ? usd(v)
+      : c.rule === "maxTop10Pct" ? pct(v, 0)
+      : pct(v);
+    out.push({ key: `${c.rule}:${c.token ?? ""}`, title, sub, ring, token: c.token, tone: ring === "allocation" ? "bad" : "warn", to, rule: c.rule, variant, limit: c.limit ?? null, name: s, detail });
   }
   const order: Record<Ring, number> = { allocation: 0, exitReady: 1, exposure: 2, habits: 3 };
   return out.sort((a, b) => order[a.ring] - order[b.ring]);
@@ -145,4 +158,60 @@ export function isBreach(c: RuleCheck) { return c.status === "breach"; }
 export function nameList(names: string[], max = 3): string {
   if (names.length <= max) return names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0] ?? "";
   return `${names.slice(0, max).join(", ")} and ${names.length - max} more`;
+}
+
+/** One row on Home: a single issue, or several tokens that broke the same rule folded into one line. */
+export interface LookGroup {
+  key: string;
+  ring: Ring;
+  tone: "bad" | "warn";
+  title: string;
+  sub: string;
+  to: string;
+  items: Look[];
+}
+
+/**
+ * Fold the issues that repeat across tokens ("No route to sell A", "No route to sell B"...) into one line each.
+ * Only rules that are about a token fold; a wallet-wide rule is always its own row. One token stays a plain row.
+ */
+export function groupLooks(looks: Look[]): LookGroup[] {
+  const buckets = new Map<string, Look[]>();
+  for (const l of looks) {
+    const k = l.token ? `${l.rule}:${l.variant}` : l.key;
+    buckets.set(k, [...(buckets.get(k) ?? []), l]);
+  }
+  const out: LookGroup[] = [];
+  for (const [key, items] of buckets) {
+    const first = items[0];
+    const n = items.length;
+    const names = nameList(items.map((i) => i.name));
+    const lim = first.limit ?? 0;
+    let title = "", sub = "";
+    if (n > 1) {
+      switch (first.rule) {
+        case "maxSingleTokenPct": title = `${n} tokens are over your ${pct(lim, 0)} limit`; sub = names; break;
+        case "maxTop10Pct": title = `${n} tokens have top-10 holders above ${pct(lim, 0)}`; sub = `${names}. An observed fact, not a rating`; break;
+        case "minTokenAgeDays": title = `${n} tokens are younger than ${lim} days`; sub = names; break;
+        case "maxExitCostPct":
+          if (first.variant === "no_route") { title = `${n} tokens have no sell route`; sub = `${names}. Paper value is not exit value`; }
+          else { title = `${n} tokens cost more than ${pct(lim, 0)} to sell`; sub = names; }
+          break;
+        case "minLiquidityUsd": title = `${n} tokens have under ${usd(lim)} of liquidity`; sub = names; break;
+      }
+    }
+    if (!title) { out.push(...items.map((i) => ({ key: i.key, ring: i.ring, tone: i.tone, title: i.title, sub: i.sub, to: i.to, items: [i] }))); continue; }
+    out.push({ key, ring: first.ring, tone: items.some((i) => i.tone === "bad") ? "bad" : "warn", title, sub, to: first.to, items });
+  }
+  const order: Record<Ring, number> = { allocation: 0, exitReady: 1, exposure: 2, habits: 3 };
+  return out.sort((a, b) => order[a.ring] - order[b.ring]);
+}
+
+/** Tokens whose last trade is more than a week old: their value is a last known price. One line, not one note each. */
+export function staleSummary(r: Review): { n: number; totalUsd: number; rows: { token: string; name: string; days: number; usd: number }[] } {
+  const rows = r.observations
+    .filter((o) => o.kind === "stale_price" && o.token)
+    .map((o) => ({ token: o.token as string, name: o.symbol ?? "An unknown token", days: Number(o.values?.staleDays ?? 0), usd: Number(o.values?.paperUsd ?? 0) }))
+    .sort((a, b) => b.usd - a.usd);
+  return { n: rows.length, totalUsd: rows.reduce((s, x) => s + x.usd, 0), rows };
 }

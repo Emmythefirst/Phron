@@ -107,3 +107,40 @@ describe("insights", () => {
     expect(ruleStreaks(r, "minUsdcPct")).toEqual({ current: 3, best: 3, kept: 5, broken: 1, checked: 6 });
   });
 });
+
+import { weekEndIndex } from "./metrics";
+describe("weekEndIndex", () => {
+  const base = 1_700_000_000;
+  const r = {
+    dayTs: Array.from({ length: 20 }, (_, i) => base + i * 86400),
+    weeks: [{ startTs: base + 3 * 86400, endTs: base + 10 * 86400 }, { startTs: base + 10 * 86400, endTs: base + 17 * 86400 }],
+  } as unknown as Review;
+  it("the newest week runs to today so it agrees with Home", () => {
+    expect(weekEndIndex(r, 1)).toBe(19);
+  });
+  it("an older week ends at the midnight that closes it", () => {
+    expect(weekEndIndex(r, 0)).toBe(10);
+  });
+});
+
+import { isSmall, todayMove } from "./metrics";
+describe("todayMove", () => {
+  const h = (paperUsd: number, changePct: number | null, kind = "other") => ({ paperUsd, priceUsd: 1, changePct, kind });
+  const rv = (hs: any[]) => ({ now: { holdings: hs } }) as unknown as Review;
+  it("adds up the dollar move of the tokens that have one, with stablecoins flat", () => {
+    const m = todayMove(rv([h(110, 10), h(100, 0, "stable")]))!;
+    expect(m.usd).toBeCloseTo(10, 6);
+    expect(m.pct).toBeCloseTo(10 / 200 * 100, 6);
+  });
+  it("returns null when most of the wallet has no move to go on", () => {
+    expect(todayMove(rv([h(100, null), h(10, 5)]))).toBeNull();
+  });
+});
+describe("isSmall", () => {
+  it("hides dust but never SOL, stablecoins or a token over the limit", () => {
+    expect(isSmall({ paperUsd: 0.4, kind: "other", sharePct: 0.1 }, 20)).toBe(true);
+    expect(isSmall({ paperUsd: 0.4, kind: "sol", sharePct: 0.1 }, 20)).toBe(false);
+    expect(isSmall({ paperUsd: 0.4, kind: "other", sharePct: 50 }, 20)).toBe(false);
+    expect(isSmall({ paperUsd: 5, kind: "other", sharePct: 1 }, 20)).toBe(false);
+  });
+});

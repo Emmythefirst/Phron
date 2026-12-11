@@ -219,3 +219,8 @@ export function summariseRings(days: RuleCheck[][]): { rings: Partial<Record<Rin
   const total = Object.values(rings).reduce((s, r) => s + r!.totalDays, 0);
   return { rings, kept, total };
 }
+
+/** Rule-days that could actually be checked: the total less the days a ring had no data. This is the number people see as "X of Y". */
+export function knownRuleDays(s: ReturnType<typeof summariseRings>): number {
+  return s.total - Object.values(s.rings).reduce((n, x) => n + (x?.unknownDays ?? 0), 0);
+}

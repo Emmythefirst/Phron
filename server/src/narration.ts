@@ -1,68 +1,67 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { checkNumbers } from "./engine/numberCheck.ts";
+import { knownRuleDays } from "./engine/rules.ts";
+import { resilientFetch } from "./data/net.ts";
 import type { Review } from "./review.ts";
 
 const round = (n: number, d = 2) => Math.round(n * 10 ** d) / 10 ** d;
 
 /** The only data the writer ever sees. Every number a sentence may use is in here. */
 export interface NarrationFacts {
+  /** first and last day the week covers, both inclusive, written the way a person says them: "Dec 4" */
   week: { start: string; end: string };
+  /** rule-days kept out of the rule-days that could be checked in the last 7 days (the same "X of Y" shown on Home) */
+  ruleDaysKept: number;
+  ruleDaysChecked: number;
   startValueUsd: number;
   endValueUsd: number;
   performanceUsd: number;
-  marketEffectUsd: number;
-  tradingEffectNetUsd: number;
-  executionCostUsd: number;
-  lockedInUsd: number;
-  onPaperUsd: number;
   swapsThisWeek: number;
   depositsOrWithdrawals: number;
   unpricedTokens: number;
-  rulesKept: number;
-  rulesTotal: number;
-  observations: { text: string }[];
 }
 
 export function factsForLastWeek(r: Review): NarrationFacts {
   const w = r.weeks[r.weeks.length - 1];
   const x = w.result;
-  const iso = (t: number) => new Date(t * 1000).toISOString().slice(0, 10);
+  const day = (t: number) => new Date(t * 1000).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
   return {
-    week: { start: iso(w.startTs), end: iso(w.endTs) },
+    // endTs is the midnight that closes the week, so the last day it covers is the day before
+    week: { start: day(w.startTs), end: day(w.endTs - 1) },
+    ruleDaysKept: r.rings.kept, ruleDaysChecked: knownRuleDays(r.rings),
     startValueUsd: round(x.startValueUsd), endValueUsd: round(x.endValueUsd), performanceUsd: round(x.performanceUsd),
-    marketEffectUsd: round(x.marketEffectUsd), tradingEffectNetUsd: round(x.tradingEffectNetUsd), executionCostUsd: round(x.executionCostUsd),
-    lockedInUsd: round(w.pnl.lockedInUsd), onPaperUsd: round(w.pnl.onPaperUsd),
     swapsThisWeek: w.swaps, depositsOrWithdrawals: w.flows, unpricedTokens: x.unpriced.length,
-    rulesKept: r.rings.kept, rulesTotal: r.rings.total,
-    observations: r.observations.slice(0, 3).map((o) => ({ text: o.text })),
   };
 }
 
-const usd = (n: number) => `${n < 0 ? "-" : ""}$${Math.abs(n).toFixed(2)}`;
+/** Money as people read it: a minus sign, a dollar sign, thousands separators and two decimals. */
+const usd = (n: number) => (n < 0 ? "-" : "") + "$" + Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-/** Deterministic fallback: plain sentences built straight from the facts. */
+/** Deterministic fallback: short plain sentences built straight from the facts. Rules first, then the money. */
 export function templateNarration(f: NarrationFacts): string {
   const parts = [
-    `From ${f.week.start} to ${f.week.end}, the priced part of your wallet went from ${usd(f.startValueUsd)} to ${usd(f.endValueUsd)}, after leaving out deposits and withdrawals (${usd(f.performanceUsd)} change).`,
-    f.swapsThisWeek === 0
-      ? `You made no swaps this week, so the whole change came from market prices (${usd(f.marketEffectUsd)}).`
-      : `Market prices moved what you already held by ${usd(f.marketEffectUsd)}; your own ${f.swapsThisWeek} swap${f.swapsThisWeek === 1 ? "" : "s"} added ${usd(f.tradingEffectNetUsd)} compared with simply holding (hindsight, using end-of-week prices), of which ${usd(f.executionCostUsd)} went on swap costs.`,
-    `Of this week's change, ${usd(f.lockedInUsd)} is locked in from sells and ${usd(f.onPaperUsd)} is still on paper.`,
-    `You kept ${f.rulesKept} of ${f.rulesTotal} rule-days over the last 7 days.`,
-    ...f.observations.map((o) => o.text),
+    f.ruleDaysChecked > 0
+      ? "You kept " + f.ruleDaysKept + " of " + f.ruleDaysChecked + " rule-days over the last 7 days."
+      : "There are not enough checked days yet to count rule-days.",
+    "Between " + f.week.start + " and " + f.week.end + ", the priced part of your wallet went from " + usd(f.startValueUsd) + " to " + usd(f.endValueUsd) + ", leaving out deposits and withdrawals.",
+    f.swapsThisWeek === 0 ? "You made no swaps." : "You made " + f.swapsThisWeek + (f.swapsThisWeek === 1 ? " swap." : " swaps."),
   ];
-  if (f.unpricedTokens > 0) parts.push(`${f.unpricedTokens} token${f.unpricedTokens === 1 ? "" : "s"} could not be priced and ${f.unpricedTokens === 1 ? "is" : "are"} left out of these figures.`);
+  if (f.unpricedTokens > 0) parts.push(f.unpricedTokens + (f.unpricedTokens === 1 ? " token could not be priced and is left out." : " tokens could not be priced and are left out."));
   parts.push("This is information about your own wallet, not financial advice.");
   return parts.join(" ");
 }
 
-const SYSTEM = `You write the short weekly wallet check-up note for Phron, an app for people who are new to crypto.
-You receive a JSON object of already-verified facts. Rewrite them as 3 to 5 plain-English sentences (under 120 words).
+const SYSTEM = `You write the short weekly check-up note for Phron, an app for people who are new to crypto. Phron's idea: people set their own rules for their wallet, and Phron counts the days they kept them.
+You receive a JSON object of already-verified facts. Write 2 to 3 plain-English sentences, under 60 words before the closing line.
+Order: first how the person did against their own rules (ruleDaysKept of ruleDaysChecked). Then, in one sentence, what the priced part of the wallet did over the week (startValueUsd to endValueUsd, between the dates in week).
 Hard rules:
-- Use only numbers that appear in the JSON. Never calculate, add, round differently or invent a number. Write dollar figures with two decimals.
-- Describe what happened and how the wallet compared with the person's own rules. Never tell them what to buy, sell or hold.
+- Say "rule-days", never "rules". A rule-day is one ring kept inside the person's own limits on one day.
+- Use only numbers that appear in the JSON. Never calculate, add, round differently or invent a number. Write dollar figures with two decimals and a comma for thousands, like $1,390.98.
+- Sentence one is exactly "You kept X of Y rule-days in the last 7 days." with nothing added to it.
+- Write dates as they appear in week, like "Dec 4". Do not mention anything the JSON does not contain.
+- Describe what happened. Never tell them what to buy, sell or hold.
 - Never use the words "safe", "should", "mistake", "recommend" or "guarantee".
-- If you mention the comparison with holding, say it is hindsight using end-of-week prices.
+- Do not say whether trading beat holding, or why the wallet moved. The page shows that and you are not given the facts for it.
 - End with: "This is information about your own wallet, not financial advice."
 Output only the note text.`;
 
@@ -87,7 +86,7 @@ export function validateNarration(text: string, facts: NarrationFacts): string |
 
 export async function narrate(facts: NarrationFacts, client?: Pick<Anthropic, "messages">): Promise<NarrationResult> {
   const fallback = (reason: string): NarrationResult => ({ text: templateNarration(facts), source: "template", fallbackReason: reason });
-  const c = client ?? (process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN ? new Anthropic() : null);
+  const c = client ?? (process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN ? new Anthropic({ fetch: resilientFetch as unknown as typeof fetch }) : null); // same DNS-safe fetch as CoinGecko: this machine class has flaky name lookups
   if (!c) return fallback("no Anthropic credentials configured");
   try {
     const res = await c.messages.create({

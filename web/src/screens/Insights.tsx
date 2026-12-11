@@ -8,7 +8,7 @@ import { useStore } from "../store";
 import { shareWeek } from "../shareCard";
 import { RULE_LABEL, eventText } from "../copy";
 import { dateLabel, pct, usd, weekday } from "../format";
-import { anchorAndWeakest, dayLabelTs, reflection, ruleRates, weekdayPattern, weeklyTrend } from "../metrics";
+import { anchorAndWeakest, dayLabelTs, reflection, ruleRates, weekdayPattern, weeklyTrend, weekEndIndex, windowTally } from "../metrics";
 import type { Review, TimelineEvent } from "../types";
 
 export default function Insights() {
@@ -140,18 +140,19 @@ function View({ r }: { r: Review }) {
 
             {weeks.length > 0 && (
               <section className="card in insight" style={{ ["--i" as string]: 3 }}>
-                <div className="ilabel">Weekly reviews</div>
+                <div className="ilabel">Weekly reviews, with rule-days kept</div>
                 <div>
                   {weeks.slice(0, 6).map((w, k) => {
                     const idx = r.weeks.length - 1 - k;
                     const net = w.result.performanceUsd;
+                    const t = windowTally(r, weekEndIndex(r, idx));
                     return (
                       <a key={w.startTs} className="rrow" href={`#/digest?w=${idx}`}>
                         <div className="grow1">
-                          <div className="rt">{dateLabel(w.startTs)} to {dateLabel(w.endTs)}</div>
-                          <div className="rs">{w.swaps} {w.swaps === 1 ? "swap" : "swaps"}, {w.flows} {w.flows === 1 ? "transfer" : "transfers"}</div>
+                          <div className="rt">{dateLabel(w.startTs)} to {dateLabel(w.endTs - 1)}</div>
+                          <div className="rs">{w.swaps} {w.swaps === 1 ? "swap" : "swaps"}, {w.flows} {w.flows === 1 ? "transfer" : "transfers"}, {usd(net, { sign: true })}</div>
                         </div>
-                        <span className="num rt">{usd(net, { sign: true })}</span>
+                        <span className="num rt">{t.known > 0 ? `${t.kept} of ${t.known}` : "No data"}</span>
                       </a>
                     );
                   })}

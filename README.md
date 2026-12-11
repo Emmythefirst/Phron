@@ -31,6 +31,8 @@ Built for the **CoinGecko x Superteam "Long Tail" hackathon**, Consumer Apps tra
 - **A shareable week.** One image of your rule-days and rings, with no balances and no address.
 - **Charts.** Paper value over time with an "if you sold it all today" marker, and a price chart for each token that is trading now. A token that has not traded for a week is valued at its last traded price and never charted.
 - **Light and dark.** Follows your device, or choose. It applies everywhere, the home page included.
+- **A weekly review that leads with discipline.** Rule-days kept and the change on last week come first, then the rings, a short written note from verified numbers, and only then the money.
+- **Calmer lists.** Repeated issues fold into one line, small balances can be hidden, and each token shows its move since yesterday's close.
 - **A short first-run tour.** After a first connect, four steps walk through Home, Portfolio, Insights and Rules. Skip it any time, replay it from You.
 - **A weekend nudge.** From Saturday to Monday, once a weekend, Phron offers to open that week's review.
 

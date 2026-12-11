@@ -38,6 +38,8 @@ export interface Holding {
   spark?: number[] | null;
   /** daily closes for about 60 days, oldest first; null when stale or flat */
   prices?: { ts: number; price: number }[] | null;
+  /** percent moved since yesterday's close (00:00 UTC); null for stablecoins and tokens that did not trade yesterday */
+  changePct?: number | null;
 }
 
 export interface RuleCheck {

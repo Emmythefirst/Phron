@@ -532,3 +532,29 @@ html[data-theme="dark"] .sheet-bd{background:rgb(0 0 0 / .6)}
 .tour-foot{display:flex;gap:8px}
 .tour-foot .btn{flex:1}
 @media (prefers-reduced-motion:no-preference){.tour-step{animation:rise 240ms var(--out)}}
+
+/* folded issues on Home: a line that opens to its tokens (native details, so keyboard and screen readers work) */
+.lookgrp summary,.grp summary{list-style:none;cursor:pointer}
+.lookgrp summary::-webkit-details-marker,.grp summary::-webkit-details-marker{display:none}
+.lookgrp+.lookgrp,.lookgrp+a.row,a.row+.lookgrp{border-top:1px solid var(--line)}
+.lookgrp .chev{transition:rotate 180ms var(--out)}
+.lookgrp[open] summary .chev,.grp[open] summary .chev{rotate:90deg}
+.lookkids{background:var(--surface);border-top:1px solid var(--line)}
+.lookkids .row{min-height:48px;padding-left:28px}
+.grp{display:block;padding:0}
+.grp summary{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;padding:10px 14px}
+.grp .chev{transition:rotate 180ms var(--out)}
+.grpkids{display:flex;flex-direction:column;border-top:1px solid #F3DDB0}
+.grprow{display:flex;gap:12px;min-height:44px;align-items:center;padding:0 14px;color:var(--ink2)}
+.grprow+.grprow{border-top:1px solid #F3DDB0}
+html[data-theme="dark"] .grpkids,html[data-theme="dark"] .grprow+.grprow{border-color:#5A4517}
+@media (prefers-reduced-motion:reduce){.lookgrp .chev,.grp .chev{transition:none}}
+
+/* portfolio: small-balance switch and the change column */
+.listhead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px;padding:0 4px}
+.hidesmall{display:flex;align-items:center;gap:12px;cursor:pointer}
+.chg{flex:none;width:64px;text-align:right;font-size:13px;line-height:18px;font-variant-numeric:tabular-nums}
+.vc-today{color:var(--sub)}
+.vc-today b.up{color:var(--ok-ink)}
+.vc-today b.down{color:var(--bad-ink)}
+@media (max-width:640px){.chg{width:52px;font-size:12px}}
