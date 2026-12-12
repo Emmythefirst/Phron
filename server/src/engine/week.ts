@@ -1,4 +1,4 @@
-import { Flow, Snapshot, Swap, normMint } from "./types.ts";
+import { Flow, Holding, Snapshot, Swap, normMint } from "./types.ts";
 
 export interface WeekInput {
   start: Snapshot; // t0
@@ -23,6 +23,25 @@ export interface WeekResult {
   excludedFlows: number;
   excludedSwaps: number;
   evidence: { swapTxs: string[]; flowTxs: string[] };
+}
+
+/**
+ * Balances at a past moment, replayed backward from the current ones. A token that was not held then is still listed,
+ * with a zero balance and its price: a week needs the price of something sold out of by its end, or it is dropped.
+ */
+export function rebuildSnapshot(
+  ts: number,
+  current: Holding[],
+  transfers: { ts: number; token: string; amount: number; direction: "in" | "out"; symbol?: string | null }[],
+  priceAt: (token: string) => number | null,
+): Snapshot {
+  const bals = new Map<string, { balance: number; symbol?: string | null }>(current.map((h) => [normMint(h.token), { balance: h.balance, symbol: h.symbol }]));
+  for (const t of transfers) {
+    const token = normMint(t.token);
+    const b = bals.get(token) ?? bals.set(token, { balance: 0, symbol: t.symbol }).get(token)!;
+    if (t.ts > ts) b.balance -= t.direction === "in" ? t.amount : -t.amount;
+  }
+  return { ts, holdings: [...bals].map(([token, b]) => ({ token, symbol: b.symbol ?? null, balance: b.balance > 1e-9 ? b.balance : 0, priceUsd: priceAt(token) })) };
 }
 
 export const mergeSnapshot = (s: Snapshot) => {
@@ -55,6 +74,12 @@ export function computeWeek(input: WeekInput): WeekResult {
     if (startHeld && a!.price == null) excluded.set(t, { symbol, reason: "no price at start of week" });
     else if (startHeld && b?.price == null) excluded.set(t, { symbol, reason: "no price at end of week" });
     else if (endHeld && b!.price == null) excluded.set(t, { symbol, reason: "no price at end of week" });
+  }
+
+  // a deposit or withdrawal with no price would otherwise read as a gain or a loss
+  for (const f of input.flows) {
+    const t = normMint(f.token);
+    if (f.usd == null && !excluded.has(t) && (s0.has(t) || s1.has(t))) excluded.set(t, { symbol: (s0.get(t) ?? s1.get(t))?.symbol, reason: "no price when it moved" });
   }
 
   let v0 = 0;

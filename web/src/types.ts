@@ -75,6 +75,7 @@ export interface WeekResult {
   tradingEffectBeforeCostsUsd: number;
   identityGapUsd: number;
   unpriced: { token: string; symbol: string | null; reason: string }[];
+  excludedSwaps?: number;
 }
 
 export interface Week {
@@ -84,6 +85,8 @@ export interface Week {
   pnl: { lockedInUsd: number; onPaperUsd: number; totalBeforeCostsUsd: number };
   swaps: number;
   flows: number;
+  /** which tokens made the week; with `otherUsd`, less swap costs, they add up to the performance */
+  movers: { rows: { token: string; symbol: string | null; imageUrl: string | null; usd: number; how: "price" | "bought" | "sold" | "traded" }[]; otherUsd: number };
 }
 
 export interface TimelineEvent {
@@ -186,9 +189,12 @@ export interface RulesState {
 /** The words of the weekly email, as the server would send them. */
 export interface WeeklySummary {
   headline: string;
+  direction: "up" | "down" | "flat";
+  worth: string;
+  moved: string[];
+  rules: string;
   started: string[];
   more: number;
-  worth: string;
 }
 
 /** The last time the person wrote their rules' fingerprint to Solana. */

@@ -322,3 +322,22 @@ html[data-theme="dark"] .b-warn{background:transparent;color:#E9B765}
   .panelwrap .btn:not(:disabled):hover{translate:0 -2px}
   .panelwrap .btn{transition:translate 180ms var(--out),scale 140ms var(--out),background-color 150ms var(--std)}
 }
+
+/* The week's money leads the Overview; the rules start under their own, smaller heading. */
+.money{display:grid;gap:16px;margin-top:18px}
+.money-side{display:flex;flex-direction:column;gap:16px}
+@media (min-width:900px){.money{grid-template-columns:minmax(0,7fr) minmax(0,5fr);align-items:start}}
+.money .sv{font-size:24px;line-height:30px;font-weight:500;letter-spacing:-.03em;margin:2px 0}
+/* Overview, top to bottom: the week's days, its money, then the rules under a divider. */
+.striprow{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px 16px;margin-bottom:28px}
+.striprow .weekstrip{margin-top:4px}
+.striphint{margin:0 0 8px}
+.daybox{margin:-8px 0 28px}
+.dayhead{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.money-quiet{margin-top:16px}
+.money-quiet .row{flex-wrap:wrap;padding-top:12px;padding-bottom:12px}
+.money-quiet .row>.grow1{flex:1 1 260px}
+.rulesblock{margin-top:32px;padding-top:24px;border-top:1px solid var(--line)}
+.h1.statement.second{font-size:22px;line-height:28px;margin:0}
+.h1.statement.second .up{color:var(--ok-ink);font-weight:500}
+.h1.statement.second .down{color:var(--bad-ink);font-weight:500}

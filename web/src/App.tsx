@@ -14,6 +14,7 @@ import Digest from "./screens/Digest";
 import Landing from "./screens/Landing";
 import Prompts from "./components/Prompts";
 import { Shell } from "./components/Shell";
+import { Boundary } from "./components/Boundary";
 import { lazy, Suspense } from "react";
 import { useStore } from "./store";
 import { applyTheme, useTheme } from "./hooks";
@@ -43,19 +44,21 @@ export default function App() {
   const app = route.name === "connect" || !address;
   const screens = (
     <>
-      <Screen name={route.name === "token" || route.name === "options" ? `${route.name}` : screen} key={route.name === "token" || route.name === "options" ? `${route.name}/${route.mint}` : screen}>
-        {screen === "connect" && <Connect />}
-        {screen === "home" && <Home />}
-        {screen === "portfolio" && <Portfolio />}
-        {route.name === "token" && address && <TokenDetail mint={route.mint} />}
-        {route.name === "options" && address && <Options mint={route.mint} />}
-        {screen === "insights" && <Insights />}
-        {route.name === "rule" && address && <RuleDetail rule={route.rule} />}
-        {screen === "you" && <You />}
-        {screen === "rules" && <RulesScreen shared={route.name === "rules" ? route.set : undefined} />}
-        {screen === "email" && <EmailScreen />}
-        {screen === "digest" && <Digest week={route.name === "digest" ? route.week : undefined} />}
-      </Screen>
+      <Boundary resetKey={window.location.hash}>
+        <Screen name={route.name === "token" || route.name === "options" ? `${route.name}` : screen} key={route.name === "token" || route.name === "options" ? `${route.name}/${route.mint}` : screen}>
+          {screen === "connect" && <Connect />}
+          {screen === "home" && <Home />}
+          {screen === "portfolio" && <Portfolio />}
+          {route.name === "token" && address && <TokenDetail mint={route.mint} />}
+          {route.name === "options" && address && <Options mint={route.mint} />}
+          {screen === "insights" && <Insights />}
+          {route.name === "rule" && address && <RuleDetail rule={route.rule} />}
+          {screen === "you" && <You />}
+          {screen === "rules" && <RulesScreen shared={route.name === "rules" ? route.set : undefined} />}
+          {screen === "email" && <EmailScreen />}
+          {screen === "digest" && <Digest week={route.name === "digest" ? route.week : undefined} />}
+        </Screen>
+      </Boundary>
       {address && screen !== "connect" && <TabBar route={route} />}
       {address && screen !== "connect" && <Prompts route={route} />}
       {dev}

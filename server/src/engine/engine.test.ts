@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { computeWeek } from "./week.ts";
+import { computeWeek, rebuildSnapshot } from "./week.ts";
 import { PRESETS, evaluateDay, summariseRings } from "./rules.ts";
 import { checkNumbers } from "./numberCheck.ts";
 import { NATIVE_SOL, SOL_MINT, USDC_MINT, Snapshot } from "./types.ts";
@@ -153,3 +153,29 @@ describe("narration number post-check", () => {
     expect(r.unknown).toEqual(["$1,250"]);
   });
 });
+
+describe("a token sold out of during the week", () => {
+  // held 2 USDC, deposited 1000, spent it all on X: there is no USDC left at the end
+  const current = [{ token: "X", balance: 500, priceUsd: 2 }];
+  const transfers = [
+    { ts: 2, token: USDC_MINT, amount: 1000, direction: "in" as const },
+    { ts: 3, token: USDC_MINT, amount: 1002, direction: "out" as const },
+    { ts: 3, token: "X", amount: 500, direction: "in" as const },
+  ];
+  const price = (t: string) => (t === USDC_MINT ? 1 : 2);
+  const start = rebuildSnapshot(1, current, transfers, price);
+  const end = rebuildSnapshot(4, current, transfers, price);
+
+  it("stays in the week, so its deposit is not counted as a gain", () => {
+    const w = computeWeek({
+      start, end,
+      flows: [{ ts: 2, tx: "d", token: USDC_MINT, amount: 1000, usd: 1000, direction: "in" }],
+      swaps: [{ ts: 3, tx: "s", tokenIn: USDC_MINT, amountIn: 1002, tokenOut: "X", amountOut: 500, inUsd: 1002, outUsd: 1000 }],
+    });
+    expect(w.unpriced).toEqual([]);
+    expect(w.startValueUsd).toBeCloseTo(2);
+    expect(w.inflowsUsd).toBeCloseTo(1000);
+    expect(w.performanceUsd).toBeCloseTo(-2);
+  });
+});
+

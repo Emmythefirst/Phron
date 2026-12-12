@@ -1,8 +1,7 @@
 import { Badge, Chevron } from "./ui";
 import { RULE_LABEL, RULE_ORDER, limitText } from "../copy";
-import { RULE_RING, dateLabel, usd, weekday } from "../format";
-import { dayLabelTs, exitSummary, dayState, streaks, weekCompare } from "../metrics";
-import { CountUp } from "./ui";
+import { RULE_RING, dateLabel, weekday } from "../format";
+import { dayLabelTs, dayState } from "../metrics";
 import type { Review, Ring } from "../types";
 
 const dayOfMonth = (ts: number) => new Date(ts * 1000).getUTCDate();
@@ -29,40 +28,6 @@ export function WeekStrip({ r, end, sel, onPick }: { r: Review; end: number; sel
           </div>
         );
       })}
-    </div>
-  );
-}
-
-/** Three numbers worth a glance: this week against the last, the clean streak, and what you could really sell for. */
-export function StatTiles({ r, end, live }: { r: Review; end: number; live: boolean }) {
-  const w = weekCompare(r, end);
-  const st = streaks(r, end);
-  const ex = exitSummary(r);
-  const diff = w.prev ? w.kept - w.prev.kept : null;
-  const gap = ex.paper - ex.exit;
-  const num = (n: number) => (live ? <CountUp value={n} /> : <span className="num">{n}</span>);
-  return (
-    <div className="stats">
-      <div className="stat in" style={{ ["--i" as string]: 3 }}>
-        <div className="sl">This week</div>
-        <div className="sv">{num(w.kept)} <span className="sv-of">of {w.known}</span></div>
-        <div className="ss">
-          {diff == null ? "Not enough history to compare yet" : diff > 0 ? <><b className="up">Up {diff}</b> on the week before</> : diff < 0 ? <><b className="down">Down {-diff}</b> on the week before</> : "Same as the week before"}
-        </div>
-      </div>
-      <div className="stat in" style={{ ["--i" as string]: 3.6 }}>
-        <div className="sl">Clean streak</div>
-        <div className="sv">{num(st.current)} <span className="sv-of">{st.current === 1 ? "day" : "days"}</span></div>
-        <div className="ss">{st.best === 0 ? "No clean day yet in this history" : `Best so far: ${st.best} ${st.best === 1 ? "day" : "days"}`}</div>
-      </div>
-      <div className="stat in" style={{ ["--i" as string]: 4.2 }}>
-        <div className="sl">If you sold it all</div>
-        <div className="sv num">{usd(ex.exit)}</div>
-        <div className="ss">
-          of {usd(ex.paper)} on paper{gap > 0.5 ? <>, {usd(gap)} less</> : null}
-          {ex.noRoute > 0 ? <>. {ex.noRoute} {ex.noRoute === 1 ? "token has" : "tokens have"} no sell route.</> : null}
-        </div>
-      </div>
     </div>
   );
 }

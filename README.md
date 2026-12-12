@@ -1,8 +1,8 @@
 # Phron
 
-**A weekly check-up for your Solana wallet, measured against your own rules.**
+**What your Solana wallet did this week, and whether you kept to your own rules.**
 
-Phron is for casual holders who own a few long-tail tokens and have no idea how last week actually went. Paste an address, set limits for size, cash and exit cost, and Phron checks the wallet every day and writes one calm review a week. It reports whether you kept to your own rules, how your trades compare with simply holding (labelled as hindsight), and what each way out would cost. It never says what to buy or sell.
+Phron is for casual holders who own a few long-tail tokens and have no idea how last week actually went. Paste an address, set limits for size, cash and exit cost, and Phron checks the wallet every day and writes one calm review a week. It shows what your holdings gained or lost and which tokens moved it, how your trades compare with simply holding (labelled as hindsight), whether you kept to your own rules, and what each way out would cost. It never says what to buy or sell.
 
 Built for the **CoinGecko x Superteam "Long Tail" hackathon**, Consumer Apps track.
 
@@ -18,6 +18,8 @@ Built for the **CoinGecko x Superteam "Long Tail" hackathon**, Consumer Apps tra
 
 ## What it does
 
+- **The week's money, first.** What your holdings gained or lost in the last seven days, with deposits and withdrawals kept out of it, and a per-token list that adds up to that figure: bought, sold, or just a price move. A gain in a token with no sell route is marked as on paper only.
+- **Checked against the chain.** Swap amounts come from the wallet's transfers rather than the trade list alone, because a routed trade can be listed as only one of its hops.
 - **Rule rings.** Three rings, one segment per day: *Allocation* (largest single token, stablecoin floor), *Exposure* (token age, top-10 holder share) and *Exit-ready* (what it costs to sell a whole position). Days Phron cannot check stay grey. An unknown is never counted as a breach.
 - **Thirteen rules, all yours to switch on.** Beyond the original five: the most long-tail tokens you hold and their total share, a SOL reserve for fees, a minimum pool liquidity, and a cap on wallet share in tokens whose creator can still mint or freeze. Each is an observed fact checked against your own limit, never a safety rating. Rules that need today's token facts (liquidity, creator control, exit cost) are unknown for earlier days rather than guessed.
 - **Price or you?** For each broken rule Phron replays the day it started three ways (doing nothing, only the swaps, only the transfers) and says which one broke it: a price move, your trade, a transfer, or both.
@@ -27,14 +29,14 @@ Built for the **CoinGecko x Superteam "Long Tail" hackathon**, Consumer Apps tra
 - **A weekly review that adds up.** Start value, deposits, and holdings reach today's total, with the identity checked in tests. Trading is split into "if you had changed nothing", "your trades before costs" and swap costs, and labelled hindsight. Locked-in and on-paper results are shown separately.
 - **Options, not advice.** For a rule breach Phron shows trim, sell half and sell all, each with the quote, the exit cost and which rules would change. If you choose one, the server builds an unsigned Jupiter swap, simulates it, and your own wallet approves it. Leaving it as it is is always an option.
 - **Plain-words summary.** Claude Haiku rewrites the already-calculated numbers into a few sentences. The text is rejected and replaced by a deterministic template if it contains any number that is not in the verified facts, or advice words such as "should", "safe" or "recommend".
-- **Email.** A weekly review that leads with rule-days kept and what started each break, through Resend. Rule-break alerts are off unless you turn them on, and never more than one a day.
+- **Email.** A weekly review that leads with what your holdings did and what moved it, then rule-days and what started each break, through Resend. Rule-break alerts are off unless you turn them on, and never more than one a day.
 - **Habit rules.** Three optional rules that look at what you do, not what you hold: a cap on swaps in any seven days, a cap on the size of a single swap, and no buying a token that jumped the day before. They add a fourth ring, *Habits*. Days whose window reaches back past the history Phron has stay unknown.
 - **Your history, not just today.** A scrubber and calendar let you look back over eight weeks, tap any day to see how each rule did, and play the weeks back. Insights turns the history into a weekly reflection, a weekday pattern and your strongest and weakest rule, all plain arithmetic with no AI guesswork.
 - **Rule library and shareable rule sets.** Add any rule from the library, and copy a link to your rules. Whoever opens it sees exactly what it contains and chooses whether to use it; every value is validated, and a set is only numbers, never a wallet.
 - **A shareable week.** One image of your rule-days and rings, with no balances and no address.
 - **Charts.** Paper value over time with an "if you sold it all today" marker, and a price chart for each token that is trading now. A token that has not traded for a week is valued at its last traded price and never charted.
 - **Light and dark.** Follows your device, or choose. It applies everywhere, the home page included.
-- **A weekly review that leads with discipline.** Rule-days kept and the change on last week come first, then the rings, a short written note from verified numbers, and only then the money.
+- **A weekly review in the same order.** The money and what moved it, a short written note from verified numbers, the comparison with doing nothing, then your rules.
 - **Calmer lists.** Repeated issues fold into one line, small balances can be hidden, and each token shows its move since yesterday's close.
 - **A short first-run tour.** After a first connect, four steps walk through Home, Portfolio, Insights and Rules. Skip it any time, replay it from You.
 - **A weekend nudge.** From Saturday to Monday, once a weekend, Phron offers to open that week's review.
@@ -47,13 +49,13 @@ Phron runs on the CoinGecko **Pro API** (Analyst plan, `https://pro-api.coingeck
 | --- | --- |
 | `GET /onchain/wallets/{address}/balances?networks=solana` | Current holdings, prices and USD values. |
 | `GET /onchain/networks/solana/wallets/{address}/transfers` | Deposits and withdrawals, so they are not counted as performance. Also used to rebuild past balances (balances are current-only, so Phron replays transfers backward from today to each UTC midnight). |
-| `GET /onchain/networks/solana/wallets/{address}/trades` | The wallet's own swaps for the hold-versus-trade split and the timeline. Multi-hop swaps are collapsed per transaction. |
+| `GET /onchain/networks/solana/wallets/{address}/trades` | Which transactions were swaps, and the price of each token at the fill. The amounts come from the transfers of the same transaction, which include every hop and app fee. |
 | `GET /onchain/networks/solana/tokens/{mint}/ohlcv/day` | Daily closes for weekly start and end values. Uses `include_inactive_source=true` so tokens whose pools have gone quiet still get their last known price. |
 | `GET /onchain/networks/solana/tokens/{mint}/info` | Top-10 holder share, holder count, mint and freeze authority, for the Exposure ring. |
 | `GET /onchain/networks/solana/tokens/{mint}/pools` | Pool creation time, for token age. |
 | `GET /simple/price` | The USDC rate, so values can be shown in another currency. |
 | `GET /onchain/networks/solana/tokens/multi/{addresses}` | Token logos for every holding in one request (up to 30 tokens). Only CoinGecko's own image hosts are accepted. |
-| `GET /coins/solana/market_chart` | SOL's 14-day price line on the Portfolio screen (the wrapped-SOL pool has too few candles to draw one). |
+| `GET /coins/solana/market_chart` | SOL's daily prices, past and present (the wrapped-SOL pool has only a few days of candles). |
 
 Notes from using it for real:
 

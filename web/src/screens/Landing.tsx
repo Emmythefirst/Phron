@@ -356,12 +356,12 @@ export default function Landing() {
         <section className="wrap hero" ref={hero}>
           <div className="hero-copy">
             <h1 className="h1l">
-              <span className="ln-line"><span style={{ ["--l" as string]: 0 }}>Did your wallet</span></span>
-              <span className="ln-line"><span style={{ ["--l" as string]: 1 }}>keep to your own rules</span></span>
-              <span className="ln-line"><span style={{ ["--l" as string]: 2 }}>this week?</span></span>
-              <span className="ln-line"><span style={{ ["--l" as string]: 3 }}><span className="dim">Phron counts the days.</span></span></span>
+              <span className="ln-line"><span style={{ ["--l" as string]: 0 }}>What did your wallet</span></span>
+              <span className="ln-line"><span style={{ ["--l" as string]: 1 }}>do this week?</span></span>
+              <span className="ln-line"><span style={{ ["--l" as string]: 2 }}><span className="dim">And did you keep</span></span></span>
+              <span className="ln-line"><span style={{ ["--l" as string]: 3 }}><span className="dim">to your own rules?</span></span></span>
             </h1>
-            <p className="lede in" style={{ ["--i" as string]: 4 }}>Paste a Solana address. Set limits for size, cash and exit cost. Phron checks every day and sends one calm review a week.</p>
+            <p className="lede in" style={{ ["--i" as string]: 4 }}>Paste a Solana address. Phron shows what moved your money, then checks your wallet against limits you set. One calm review a week.</p>
             <div className="in actions" style={{ ["--i" as string]: 5 }}>
               <button className="btn btn-primary btn-lg auto" onClick={primary}>{address ? "Open my check-up" : "Check your wallet"}</button>
             </div>

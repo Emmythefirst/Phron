@@ -4,7 +4,7 @@ import { NarrationFacts, narrate, templateNarration, validateNarration } from ".
 const facts: NarrationFacts = {
   week: { start: "Dec 3", end: "Dec 9" },
   ruleDaysKept: 12, ruleDaysChecked: 15,
-  startValueUsd: 250, endValueUsd: 1240.5, performanceUsd: -9.5,
+  performanceUsd: -1240.5,
   swapsThisWeek: 2, depositsOrWithdrawals: 0, unpricedTokens: 1,
 };
 
@@ -14,20 +14,20 @@ describe("narration", () => {
   it("the template passes its own validation", () => {
     expect(validateNarration(templateNarration(facts), facts)).toBeNull();
   });
-  it("leads with rule-days and writes money with thousands separators", () => {
+  it("leads with what the holdings did and writes money with thousands separators", () => {
     const t = templateNarration(facts);
-    expect(t.startsWith("You kept 12 of 15 rule-days")).toBe(true);
-    expect(t).toContain("$1,240.50");
+    expect(t.startsWith("Your holdings lost $1,240.50")).toBe(true);
+    expect(t).toContain("You kept 12 of 15 rule-days");
     expect(t).not.toContain("$1240");
   });
-  it("accepts a note that writes a number with a thousands separator", () => {
-    expect(validateNarration("You kept 12 of 15 rule-days. The priced wallet went from $250.00 to $1,240.50. This is information about your own wallet, not financial advice.", facts)).toBeNull();
-  });
   it("accepts a faithful model note", async () => {
-    const t = "Your wallet moved from $250.00 to $1,240.50 this week. You made 2 swaps. This is information about your own wallet, not financial advice.";
+    const t = "Your holdings lost $1,240.50 this week, not counting money you added or took out. You kept 12 of 15 rule-days in the last 7 days. This is information about your own wallet, not financial advice.";
     const r = await narrate(facts, fake(t));
     expect(r.source).toBe("claude");
     expect(r.text).toBe(t);
+  });
+  it("rejects a loss written as a gain", () => {
+    expect(validateNarration("Your holdings gained $1,240.50 this week.", facts)).toBe("wrong direction");
   });
   it("falls back when the model invents a number", async () => {
     const r = await narrate(facts, fake("You gained $999.00 this week."));

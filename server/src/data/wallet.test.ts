@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { collapseSwaps, TradeLeg } from "./wallet.ts";
+import { collapseSwaps, swapsFrom, TradeLeg, Transfer } from "./wallet.ts";
 
 const SOL = "So11111111111111111111111111111111111111112";
 const leg = (o: Partial<TradeLeg>): TradeLeg => ({
@@ -30,3 +30,26 @@ describe("collapseSwaps", () => {
     expect(s.inUsd).toBe(60);
   });
 });
+
+describe("swapsFrom", () => {
+  const move = (direction: "in" | "out", token: string, amount: number): Transfer => ({ ts: 100, tx: "tx1", direction, token, amount });
+  const prices: Record<string, number> = { USDC: 1 };
+  const priceAt = (t: string) => prices[t] ?? null;
+
+  it("reports what the wallet paid when the trade list names only the second hop of a route", () => {
+    // 50 USDC -> SOL -> X, listed as SOL -> X; 0.95 of the USDC is the app's fee, plus a little SOL in tips
+    const legs = [leg({ fromAmount: 0.82, toAmount: 1000, fromPriceUsd: 57, toPriceUsd: 0.0468 })];
+    const moves = [move("out", "USDC", 0.95), move("out", "USDC", 49.05), move("in", SOL, 0.82), move("out", SOL, 0.8207), move("in", "X", 1000)];
+    const [s] = swapsFrom(legs, moves, priceAt);
+    expect(s).toMatchObject({ tokenIn: "USDC", tokenOut: "X", amountOut: 1000 });
+    expect(s.amountIn).toBeCloseTo(50);
+    expect(s.inUsd).toBeCloseTo(50);
+    expect(s.outUsd).toBeCloseTo(46.8);
+  });
+
+  it("keeps the trade list when the transfers do not show both sides", () => {
+    const [s] = swapsFrom([leg({})], [move("in", "X", 100)], priceAt);
+    expect(s).toMatchObject({ tokenIn: SOL, tokenOut: "X", amountIn: 1, inUsd: 60 });
+  });
+});
+

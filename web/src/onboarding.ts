@@ -1,4 +1,5 @@
 import { weekCompare } from "./metrics";
+import { headline } from "./money";
 import type { Review } from "./types";
 
 /* What this device has already been shown. Kept in localStorage; nothing here goes to the server. */
@@ -21,7 +22,7 @@ export function resetOnboarding() {
 
 /** The four tabs the tour walks through, in order. The last one is where a new person starts using the app. */
 export const TOUR: { to: string; title: string; line: string; body: string }[] = [
-  { to: "/home", title: "Overview", line: "Your week at a glance.", body: "Three rings show how many of your rule-days stayed inside your own limits. Tap a ring or a day to see what happened." },
+  { to: "/home", title: "Overview", line: "Your week at a glance.", body: "First, what your holdings did this week and which tokens moved it. Below that, how often you stayed inside your own limits." },
   { to: "/portfolio", title: "Portfolio", line: "What you hold, and what it would sell for.", body: "Paper value is not exit value. Each token shows a real sell quote, or says plainly that no route was found." },
   { to: "/insights", title: "Insights", line: "What Phron noticed.", body: "Patterns in your own history: which rule slips most, which days, and how this week compares with the last." },
   { to: "/rules", title: "Rules", line: "This is where you decide.", body: "Set limits for size, cash and exit cost. Phron never says what to buy or sell. It only checks the rules you set." },
@@ -41,11 +42,14 @@ export function reviewCycle(nowMs: number): { id: string; due: boolean } {
   return { id: new Date(sat * DAY * 1000).toISOString().slice(0, 10), due: sinceSat <= 2 };
 }
 
-/** One plain sentence about the latest week, or null when too few days were checked to say anything. */
+/** The latest week in a sentence or two: the money, then the rules. null when there is no week to speak of. */
 export function weekLine(r: Review): string | null {
+  const week = r.weeks[r.weeks.length - 1];
+  if (!week) return null;
+  const money = headline(week.result.performanceUsd);
   const c = weekCompare(r, r.dayTs.length - 1);
-  if (c.known === 0) return null;
-  const base = `You kept ${c.kept} of ${c.known} rule-days this week`;
+  if (c.known === 0) return money;
+  const base = `${money} You kept ${c.kept} of ${c.known} rule-days`;
   if (!c.prev) return `${base}.`;
   if (c.kept === c.prev.kept) return `${base}, the same as the week before.`;
   return `${base}, ${c.kept > c.prev.kept ? "up" : "down"} from ${c.prev.kept} the week before.`;

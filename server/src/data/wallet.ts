@@ -163,3 +163,46 @@ export function collapseSwaps(legs: TradeLeg[]): Swap[] {
   }
   return swaps.sort((a, b) => a.ts - b.ts);
 }
+
+/** A movement worth less than this share of the main one is rent, a tip or a network fee, not a side of the swap. */
+const DUST_SHARE = 0.02;
+
+/**
+ * What each swap really cost the wallet. The trade list says which transactions were swaps, and at what prices, but it
+ * can name only one hop of a routed trade (USDC -> SOL -> token listed as SOL -> token) and leaves out app fees. The
+ * transfers show what actually left and arrived, so amounts come from them. A transaction whose transfers do not show
+ * both sides keeps what the trade list says.
+ */
+export function swapsFrom(legs: TradeLeg[], transfers: Transfer[], priceAt: (token: string, ts: number) => number | null): Swap[] {
+  const listed = new Map(collapseSwaps(legs).map((s) => [s.tx, s]));
+  const prices = new Map<string, number>(); // "tx token" -> price at the fill, from the trade list
+  for (const l of legs) {
+    if (l.fromPriceUsd != null) prices.set(`${l.tx} ${l.fromToken}`, l.fromPriceUsd);
+    if (l.toPriceUsd != null) prices.set(`${l.tx} ${l.toToken}`, l.toPriceUsd);
+  }
+  const moved = new Map<string, Map<string, number>>();
+  for (const t of transfers) {
+    const m = moved.get(t.tx) ?? moved.set(t.tx, new Map()).get(t.tx)!;
+    m.set(t.token, (m.get(t.token) ?? 0) + (t.direction === "in" ? t.amount : -t.amount));
+  }
+  const out: Swap[] = [];
+  for (const tx of new Set(legs.map((l) => l.tx))) {
+    const ts = Math.min(...legs.filter((l) => l.tx === tx).map((l) => l.ts));
+    const sides = [...(moved.get(tx) ?? [])].map(([token, amt]) => {
+      const price = prices.get(`${tx} ${token}`) ?? priceAt(token, ts);
+      return { token, amt, usd: price == null ? null : Math.abs(amt) * price };
+    });
+    const side = (list: typeof sides) => {
+      const sorted = list.sort((a, b) => (b.usd ?? 0) - (a.usd ?? 0));
+      const main = sorted[0];
+      if (!main) return null;
+      const real = sorted.filter((x) => x === main || x.usd == null || main.usd == null || x.usd >= main.usd * DUST_SHARE);
+      return { token: main.token, amount: Math.abs(main.amt), usd: real.every((x) => x.usd != null) ? real.reduce((s, x) => s + x.usd!, 0) : null };
+    };
+    const i = side(sides.filter((x) => x.amt < 0));
+    const o = side(sides.filter((x) => x.amt > 0));
+    if (i && o) out.push({ ts, tx, tokenIn: i.token, amountIn: i.amount, tokenOut: o.token, amountOut: o.amount, inUsd: i.usd, outUsd: o.usd });
+    else if (listed.has(tx)) out.push(listed.get(tx)!);
+  }
+  return out.sort((a, b) => a.ts - b.ts);
+}

@@ -57,7 +57,7 @@ function readCache(a: string, preset: string | null): Review | null {
   if (import.meta.env.DEV && window.location.search.includes("data=")) return null; // dev stress data must never be cached
   try {
     const r = JSON.parse(LS.get(cacheKey(a, preset)) ?? "null");
-    return r && r.address === a && typeof r.generatedAt === "string" && Array.isArray(r.dayTs) && r.now ? (r as Review) : null;
+    return r && r.address === a && typeof r.generatedAt === "string" && Array.isArray(r.dayTs) && r.now && (r.weeks.length === 0 || r.weeks[r.weeks.length - 1].movers) ? (r as Review) : null;
   } catch { return null; }
 }
 function writeCache(a: string, preset: string | null, r: Review) {

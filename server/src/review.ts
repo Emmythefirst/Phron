@@ -1,5 +1,5 @@
-import { computeWeek, WeekResult } from "./engine/week.ts";
-import { splitWeekPnl } from "./engine/pnl.ts";
+import { computeWeek, rebuildSnapshot, WeekResult } from "./engine/week.ts";
+import { Mover, splitWeekPnl, weekMovers } from "./engine/pnl.ts";
 import { PRESETS, Rules, RuleCheck, TokenFacts, evaluateDay, summariseRings } from "./engine/rules.ts";
 import {
   Observation, RuleHistory, TimelineEvent, LimitSuggestion,
@@ -9,7 +9,7 @@ import { Flow, Holding, Snapshot, Swap, kindOf, normMint } from "./engine/types.
 import { evaluateHabits } from "./engine/rules.ts";
 import { Cause, Move, breakRuns, causeOfBreak } from "./engine/cause.ts";
 import { MIN_RULES, RuleVersion, factsFromSaved, rulesOn } from "./engine/ruleDates.ts";
-import { collapseSwaps, fetchBalances, fetchTrades, fetchTransfers, Transfer } from "./data/wallet.ts";
+import { fetchBalances, fetchTrades, fetchTransfers, swapsFrom, Transfer } from "./data/wallet.ts";
 import { DailyCloses, STALE_AFTER_DAYS, dailyCloses, dayStart, lastClose, priceAtMidnight, priceAtTs, solHistory, solSparkline, sparkline, staleDays, priceHistory, PricePoint, changeSinceClose, solChangeSinceClose } from "./data/prices.ts";
 import { tokenImages } from "./data/tokenMeta.ts";
 import { ExitQuote, exitQuote } from "./data/jupiter.ts";
@@ -69,6 +69,8 @@ export interface WeekView {
   pnl: { lockedInUsd: number; onPaperUsd: number; totalBeforeCostsUsd: number };
   swaps: number;
   flows: number;
+  /** which tokens made the week, biggest first; with `otherUsd`, less swap costs, they add up to the performance */
+  movers: { rows: (Mover & { symbol: string | null; imageUrl: string | null })[]; otherUsd: number };
 }
 
 export interface Review {
@@ -145,19 +147,29 @@ export async function buildReview(address: string, opts: ReviewOptions = {}): Pr
     fetchTransfers(address, earliest, now),
     fetchTrades(address, earliest, now),
   ]);
-  const swaps: Swap[] = collapseSwaps(td.legs);
-  const swapTxs = new Set(swaps.map((s) => s.tx));
   if (tr.truncated || td.truncated) notes.push("Very active wallet: some history was capped, so older weeks may be incomplete.");
 
   // Token universe for historical prices: current holdings first, then tokens seen in activity.
   const activity = new Map<string, number>();
   for (const t of tr.transfers) activity.set(t.token, (activity.get(t.token) ?? 0) + 1);
+  const held = bal.holdings.filter((h) => h.balance > 0);
   const universe = [
-    ...new Set([...bal.holdings.filter((h) => h.balance > 0).map((h) => h.token), ...[...activity].sort((a, b) => b[1] - a[1]).map(([t]) => t)]),
+    ...new Set([
+      ...held.filter((h) => h.balance * (h.priceUsd ?? 0) >= 1).map((h) => h.token),
+      ...[...activity].sort((a, b) => b[1] - a[1]).map(([t]) => t),
+      ...held.map((h) => h.token),
+    ]),
   ].slice(0, 40);
   const closes = new Map<string, DailyCloses>();
   await mapLimit(universe, 6, async (t) => void closes.set(t, await dailyCloses(t)));
   if (universe.length >= 40) notes.push("Only the 40 most relevant tokens were priced historically.");
+
+  const swaps: Swap[] = swapsFrom(td.legs, tr.transfers, (t, ts) => {
+    if (kindOf(t) === "stable") return 1;
+    const c = closes.get(t);
+    return c ? priceAtTs(c, ts) : null;
+  });
+  const swapTxs = new Set(swaps.map((s) => s.tx));
 
   // A token that has not traded for over a week has no live market price: the figure CoinGecko shows is a stale mark
   // that differs from its last real candle, which made today's value jump away from history. Value such tokens at their
@@ -173,33 +185,29 @@ export async function buildReview(address: string, opts: ReviewOptions = {}): Pr
   }
   if (restated > 0) notes.push(`${restated} ${restated === 1 ? "token has" : "tokens have"} not traded for over a week, so ${restated === 1 ? "it is" : "they are"} valued at the last price ${restated === 1 ? "it" : "they"} traded at, not a live price.`);
 
-  const currentBal = new Map(bal.holdings.map((h) => [h.token, h]));
   const symbols = new Map<string, string | null>(bal.holdings.map((h) => [h.token, h.symbol ?? null]));
   for (const t of tr.transfers) if (!symbols.has(t.token)) symbols.set(t.token, t.symbol ?? null);
 
   const signed = (t: Transfer) => (t.direction === "in" ? t.amount : -t.amount);
 
   /** Balances at a UTC midnight, replayed backward from current balances. */
-  const snapshotAt = (mid: number): Snapshot => {
-    const bals = new Map<string, number>();
-    for (const [t, h] of currentBal) bals.set(t, h.balance);
-    for (const t of tr.transfers) if (t.ts > mid) bals.set(t.token, (bals.get(t.token) ?? 0) - signed(t));
-    const holdings: Holding[] = [];
-    for (const [token, b] of bals) {
-      if (b <= 1e-9) continue;
-      const c = closes.get(token);
-      holdings.push({ token, symbol: symbols.get(token) ?? null, balance: b, priceUsd: c ? priceAtMidnight(c, mid) : null });
-    }
-    return { ts: mid, holdings };
-  };
+  const snapshotAt = (mid: number): Snapshot =>
+    rebuildSnapshot(mid, bal.holdings, tr.transfers, (t) => { const c = closes.get(t); return c ? priceAtMidnight(c, mid) : null; });
   const snapCache = new Map<number, Snapshot>();
   const snap = (mid: number) => snapCache.get(mid) ?? (snapCache.set(mid, snapshotAt(mid)), snapCache.get(mid)!);
 
-  // Weekly attribution, oldest first.
+  // Weekly attribution, oldest first. The newest week is the last seven calendar days up to now, the same days the rings
+  // show; older weeks sit end to end before it. Its end only prices tokens that have a history to compare with.
+  const liveSnap: Snapshot = { ts: now, holdings: bal.holdings.map((h) => ({ ...h })) };
+  // tokens sold out of are listed at zero with their latest price, as in the past snapshots
+  const soldOut = rebuildSnapshot(now, bal.holdings, tr.transfers, (t) => { const c = closes.get(t); return c ? lastClose(c, now) : null; })
+    .holdings.filter((h) => !bal.holdings.some((x) => x.token === h.token));
+  const liveEnd: Snapshot = { ts: now, holdings: [...liveSnap.holdings.map((h) => (closes.get(h.token)?.size ? h : { ...h, priceUsd: null })), ...soldOut] };
+  const weekStart = lastMid - 6 * DAY;
   const weeks: WeekView[] = [];
-  for (let k = nWeeks; k >= 1; k--) {
-    const t0 = lastMid - k * 7 * DAY;
-    const t1 = t0 + 7 * DAY;
+  for (let k = nWeeks - 1; k >= 0; k--) {
+    const t0 = weekStart - k * 7 * DAY;
+    const t1 = k === 0 ? now : t0 + 7 * DAY;
     const flows: Flow[] = tr.transfers
       .filter((t) => t.ts > t0 && t.ts <= t1 && !swapTxs.has(t.tx))
       .map((t) => {
@@ -208,12 +216,14 @@ export async function buildReview(address: string, opts: ReviewOptions = {}): Pr
         return { ts: t.ts, tx: t.tx, token: t.token, amount: t.amount, usd: p == null ? null : p * t.amount, direction: t.direction };
       });
     const wSwaps = swaps.filter((s) => s.ts > t0 && s.ts <= t1);
-    const input = { start: snap(t0), end: snap(t1), flows, swaps: wSwaps };
+    const input = { start: snap(t0), end: k === 0 ? liveEnd : snap(t1), flows, swaps: wSwaps };
     const p = splitWeekPnl(input);
+    const m = weekMovers(input);
     weeks.push({
       startTs: t0, endTs: t1, result: computeWeek(input),
       pnl: { lockedInUsd: p.lockedInUsd, onPaperUsd: p.onPaperUsd, totalBeforeCostsUsd: p.totalBeforeCostsUsd },
       swaps: wSwaps.length, flows: flows.length,
+      movers: { rows: m.rows.map((x) => ({ ...x, symbol: symbols.get(x.token) ?? null, imageUrl: null })), otherUsd: m.otherUsd },
     });
   }
 
@@ -234,7 +244,10 @@ export async function buildReview(address: string, opts: ReviewOptions = {}): Pr
     detail.set(h.token, { exits, ind });
   });
 
-  const images = await tokenImages(bal.holdings.filter((h) => h.balance > 0).map((h) => h.token).slice(0, 60));
+  // logos for what is held, and for the biggest movers of the newest week even if they have been sold since
+  const newest = weeks[weeks.length - 1].movers.rows;
+  const images = await tokenImages([...new Set([...bal.holdings.filter((h) => h.balance > 0).map((h) => h.token), ...newest.slice(0, 8).map((x) => x.token)])].slice(0, 60));
+  for (const x of newest) x.imageUrl = images.get(x.token) ?? null;
   const solSpark = bal.holdings.some((h) => h.balance > 0 && kindOf(h.token) === "sol") ? await solSparkline() : null;
   const solHist = bal.holdings.some((h) => h.balance > 0 && kindOf(h.token) === "sol") ? await solHistory() : null;
   const factsNow: Record<string, TokenFacts> = {};
@@ -309,7 +322,6 @@ export async function buildReview(address: string, opts: ReviewOptions = {}): Pr
     maxShare.push(maxLongTailShare(s));
     dayValues.push(totalOf(s));
   }
-  const liveSnap: Snapshot = { ts: now, holdings: bal.holdings.map((h) => ({ ...h })) };
   const today = evaluateDay(liveSnap, rules, factsNow);
   daily.push(today);
   dayRules.push(rules);

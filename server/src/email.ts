@@ -9,16 +9,18 @@ export const DISCLAIMER = ATTRIBUTION.disclaimer;
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
 export function weeklyEmail(w: WeeklySummary, appUrl: string, address: string) {
-  const subject = `Phron: ${w.headline.replace(/\.$/, "")}`;
+  // no amounts in the subject: it shows on a locked phone
+  const subject = `Phron: your holdings ${w.direction === "flat" ? "were flat" : `were ${w.direction}`} this week`;
   const link = `${appUrl}/?wallet=${address}`;
   const more = w.more > 0 ? [`And ${w.more} more.`] : [];
+  const moved = w.moved.length ? ["What moved it:", ...w.moved.map((l) => `- ${l}`), ""] : [];
   const started = w.started.length ? ["What started this week:", ...w.started.map((l) => `- ${l}`), ...more, ""] : [];
-  const text = [w.headline, "", ...started, w.worth, "", `Open the full review: ${link}`, "", DISCLAIMER, `${ATTRIBUTION.data.plainText}: ${ATTRIBUTION.data.url}`].join("\n");
-  const list = w.started.length
-    ? `<p style="margin:16px 0 4px;font-weight:600">What started this week</p><ul style="margin:0;padding-left:18px;line-height:1.6">${w.started.map((l) => `<li>${esc(l)}</li>`).join("")}</ul>${more.map((m) => `<p style="margin:4px 0 0">${esc(m)}</p>`).join("")}`
-    : "";
+  const text = [w.headline, w.worth, "", ...moved, w.rules, "", ...started, `Open the full review: ${link}`, "", DISCLAIMER, `${ATTRIBUTION.data.plainText}: ${ATTRIBUTION.data.url}`].join("\n");
+  const list = (title: string, lines: string[]) =>
+    lines.length ? `<p style="margin:16px 0 4px;font-weight:600">${title}</p><ul style="margin:0;padding-left:18px;line-height:1.6">${lines.map((l) => `<li>${esc(l)}</li>`).join("")}</ul>` : "";
   const html = `<div style="font-family:system-ui,sans-serif;max-width:560px;margin:auto;color:#1c1b19">
-<h2 style="margin:0 0 12px">${esc(w.headline)}</h2>${list}<p style="line-height:1.5;margin:16px 0">${esc(w.worth)}</p>
+<h2 style="margin:0 0 8px">${esc(w.headline)}</h2><p style="line-height:1.5;margin:0">${esc(w.worth)}</p>${list("What moved it", w.moved)}
+<p style="line-height:1.5;margin:16px 0 0">${esc(w.rules)}</p>${list("What started this week", w.started)}${more.map((m) => `<p style="margin:4px 0 0">${esc(m)}</p>`).join("")}
 <p><a href="${esc(link)}">Open the full review</a></p>
 <p style="color:#6b6a66;font-size:13px">${esc(DISCLAIMER)} ${esc(ATTRIBUTION.data.prefix)} <a href="${esc(ATTRIBUTION.data.url)}">${esc(ATTRIBUTION.data.label)}</a>.</p></div>`;
   return { subject, text, html };

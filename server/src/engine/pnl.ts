@@ -6,6 +6,9 @@ export interface TokenPnl {
   realizedUsd: number; // "locked in": sells this week vs average cost of the position
   onPaperUsd: number; // change on what is still held (and any unsold remainder)
   totalUsd: number;
+  /** value of this token got and given up in swaps during the week */
+  boughtUsd: number;
+  soldUsd: number;
 }
 
 export interface WeekPnl {
@@ -26,7 +29,9 @@ export function splitWeekPnl(input: WeekInput): WeekPnl {
   const s0 = mergeSnapshot(input.start);
   const s1 = mergeSnapshot(input.end);
   const excluded = new Set(computeWeek(input).unpriced.map((u) => u.token));
-  const tokens = [...new Set([...s0.keys(), ...s1.keys()])].filter((t) => !excluded.has(t));
+  // a token bought and sold (or received and sent) inside the week is in neither snapshot, so trades and transfers count too
+  const moved = [...input.swaps.flatMap((s) => [s.tokenIn, s.tokenOut]), ...input.flows.map((f) => f.token)].map(normMint);
+  const tokens = [...new Set([...s0.keys(), ...s1.keys(), ...moved])].filter((t) => !excluded.has(t));
 
   const perToken: TokenPnl[] = [];
   for (const tok of tokens) {
@@ -59,10 +64,38 @@ export function splitWeekPnl(input: WeekInput): WeekPnl {
     const avgBasis = basisAmt > 0 ? (b0 * P0 + boughtUsd + inflowUsd) / basisAmt : 0;
     const realized = soldAmt > 0 ? soldUsd - soldAmt * avgBasis : 0;
     const total = b1 * P1 - b0 * P0 - flowNet + soldUsd - boughtUsd;
-    perToken.push({ token: tok, realizedUsd: realized, onPaperUsd: total - realized, totalUsd: total });
+    perToken.push({ token: tok, realizedUsd: realized, onPaperUsd: total - realized, totalUsd: total, boughtUsd, soldUsd });
   }
 
   const lockedIn = perToken.reduce((s, t) => s + t.realizedUsd, 0);
   const onPaper = perToken.reduce((s, t) => s + t.onPaperUsd, 0);
   return { lockedInUsd: lockedIn, onPaperUsd: onPaper, totalBeforeCostsUsd: lockedIn + onPaper, perToken };
 }
+
+export interface Mover {
+  token: string;
+  /** what this token added to or took from the week, before swap costs */
+  usd: number;
+  /** what the person did with it; "price" = nothing, the price moved it */
+  how: "price" | "bought" | "sold" | "traded";
+}
+
+/**
+ * Which tokens made the week. The rows, plus `otherUsd`, less swap costs, equal the week's performance exactly.
+ * `otherUsd` is what came from swapping tokens that have no price, so it cannot be put against a name.
+ */
+export function weekMovers(input: WeekInput): { rows: Mover[]; otherUsd: number } {
+  const w = computeWeek(input);
+  const { perToken } = splitWeekPnl(input);
+  const rows = perToken
+    .filter((t) => Math.abs(t.totalUsd) >= 0.005)
+    .map((t): Mover => ({
+      token: t.token,
+      usd: t.totalUsd,
+      how: t.boughtUsd > 0 && t.soldUsd > 0 ? "traded" : t.boughtUsd > 0 ? "bought" : t.soldUsd > 0 ? "sold" : "price",
+    }))
+    .sort((a, b) => Math.abs(b.usd) - Math.abs(a.usd));
+  const other = w.performanceUsd + w.executionCostUsd - perToken.reduce((s, t) => s + t.totalUsd, 0);
+  return { rows, otherUsd: Math.abs(other) < 0.005 ? 0 : other };
+}
+

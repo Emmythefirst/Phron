@@ -6,9 +6,10 @@ import { headroom } from "../headroom";
 import { RULE_LABEL, RULE_ORDER, focusToken, groupLooks, nameList, needsALook, staleSummary } from "../copy";
 import { RING_COLOR, RING_NAME, ago, dateLabel, usd, weekday } from "../format";
 import { Scrubber } from "../components/Scrubber";
-import { activeRings, dayLabelTs } from "../metrics";
-import { DayRules, NoteGroup, RingDetail, StatTiles, WeekStrip } from "../components/HomeParts";
+import { activeRings, dayLabelTs, streaks, weekCompare } from "../metrics";
+import { DayRules, NoteGroup, RingDetail, WeekStrip } from "../components/HomeParts";
 import { Sheet } from "../components/Sheet";
+import { WeekMoney } from "../components/WeekMoney";
 import type { Review, Ring, RuleKey } from "../types";
 
 
@@ -27,7 +28,6 @@ function View({ r }: { r: Review }) {
   const [playing, setPlaying] = useState(false);
   const [selDay, setSelDay] = useState<number | null>(null); // a day circle the person tapped, for the per-rule breakdown
   const sel = selDay ?? end;
-  const showDay = selDay != null || end !== latest;
   const isNow = end === latest;
   const rings = activeRings(r);
   const days = ringDays(r, end);
@@ -56,6 +56,11 @@ function View({ r }: { r: Review }) {
   const covered = new Set(looks.filter((l) => l.variant === "no_route").map((l) => l.token));
   const routeNotes = r.observations.filter((o) => o.kind === "no_route" && o.token && !covered.has(o.token));
   const noData = r.now.holdings.length === 0 && r.now.unpriced.length === 0;
+  // one line under the rules heading: against last week, and the run of clean days
+  const cmp = weekCompare(r, end);
+  const diff = cmp.prev ? cmp.kept - cmp.prev.kept : null;
+  const run = streaks(r, end);
+  const dayName = (i: number) => (i === latest ? "Today" : `${weekday(dayLabelTs(r, i))}, ${dateLabel(dayLabelTs(r, i))}`);
 
   return (
     <>
@@ -67,28 +72,39 @@ function View({ r }: { r: Review }) {
             <p className="cap" style={{ marginTop: 12 }}>Add something to the wallet, or open a different address. Phron only reads public data.</p>
           </>
         ) : (
-          isNow ? (
-            <h1 className="h1 statement in" style={{ ["--i" as string]: 0 }}>
-              <CountUp value={kept} /> of {known} rule-days kept.{" "}
-              <span className="dim">
-                {slipped > 0 ? <><span style={{ whiteSpace: "nowrap" }}><CountUp value={slipped} /> slipped</span> in the last 7 days.</> : unknown > 0 ? `${unknown} have no data yet.` : "Nothing slipped."}
-              </span>
-            </h1>
-          ) : (
-            <>
-              <h1 className="h1 statement">
-                {known === 0 ? "No rule was checked." : <><span className="num">{kept} of {known}</span> rule-days kept.</>}{" "}
-                <span className="dim">{known === 0 ? "Phron has no data for these days." : "Looking back at"} the 7 days to {weekday(ts[ts.length - 1])}, {dateLabel(ts[ts.length - 1])}.</span>
-              </h1>
-              <button className="linkbtn rt" style={{ minHeight: 44 }} onClick={() => scrub(latest)}>Back to today</button>
-            </>
-          )
-        )}
-
-        {!noData && (
           <>
-            <WeekStrip r={r} end={end} sel={sel} onPick={pick} />
-            <StatTiles r={r} end={end} live={isNow} />
+            <div className="striprow">
+              <WeekStrip r={r} end={end} sel={sel} onPick={pick} />
+              <p className="cap striphint">Did each day stay inside your rules? Tap one to see.</p>
+            </div>
+            {selDay != null && (
+              <section className="daybox" aria-live="polite">
+                <div className="dayhead">
+                  <h2 className="sec">{dayName(selDay)}</h2>
+                  <button type="button" className="linkbtn rt" style={{ minHeight: 44 }} onClick={() => setSelDay(null)}>Close</button>
+                </div>
+                <DayRules r={r} i={selDay} />
+                {selDay !== latest && <p className="cap" style={{ margin: "8px 0 0" }}>Earlier days are rebuilt from your trades and balances. Holder and exit data are only known for days Phron saved a check.</p>}
+              </section>
+            )}
+
+            <WeekMoney r={r} />
+
+            <div className="rulesblock">
+              <h2 className="h1 statement second">
+                {known === 0 ? "No rule was checked." : <>{isNow ? <CountUp value={kept} /> : <span className="num">{kept}</span>} of {known} rule-days kept.</>}{" "}
+                <span className="dim">
+                  {!isNow ? <>Looking back at the 7 days to {weekday(ts[ts.length - 1])}, {dateLabel(ts[ts.length - 1])}.</> : (
+                    <>
+                      {diff == null ? "" : diff > 0 ? <><b className="up">Up {diff}</b> on the week before. </> : diff < 0 ? <><b className="down">Down {-diff}</b> on the week before. </> : "Same as the week before. "}
+                      {run.current > 0 ? `${run.current} clean ${run.current === 1 ? "day" : "days"} in a row.` : run.best > 0 ? `Best clean run so far: ${run.best} ${run.best === 1 ? "day" : "days"}.` : slipped > 0 ? "No clean day yet." : ""}
+                      {unknown > 0 && slipped === 0 ? ` ${unknown} have no data yet.` : ""}
+                    </>
+                  )}
+                </span>
+              </h2>
+              {!isNow && <button className="linkbtn rt" style={{ minHeight: 44 }} onClick={() => scrub(latest)}>Back to today</button>}
+            </div>
           </>
         )}
 
@@ -119,24 +135,20 @@ function View({ r }: { r: Review }) {
         {focus && isNow && (
           <a className="btn btn-primary in" style={{ ["--i" as string]: 4, marginTop: 12 }} href={`#/options/${focus.token}`}>See options for {focus.symbol ?? "this token"}</a>
         )}
-        {!noData && isNow && <a className="row in" style={{ ["--i" as string]: 5, marginTop: 8, padding: "0 4px", minHeight: 44, borderRadius: 10 }} href="#/digest">
-          <span className="grow1 rs" style={{ fontSize: 13 }}>Worth now <b className="num" style={{ color: "var(--ink)", fontWeight: 500 }}>{usd(r.now.totalUsd)}</b></span>
-          <span className="rt" style={{ fontSize: 13, color: "var(--blue)" }}>Read this week's review</span>
-        </a>}
         </div>
         </div>
         <div className="col-r">
-        {!noData && showDay && (
+        {!noData && !isNow && (
           <section>
             <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", marginBottom: 8 }}>
-              <h2 className="sec">{sel === latest ? "Today" : `${weekday(dayLabelTs(r, sel))}, ${dateLabel(dayLabelTs(r, sel))}`}</h2>
-              <span className="cap">How each rule did {sel === latest ? "today" : "that day"}</span>
+              <h2 className="sec">{dayName(end)}</h2>
+              <span className="cap">How each rule did that day</span>
             </div>
-            <DayRules r={r} i={sel} />
-            {sel !== latest && <div className="note" style={{ marginTop: 12 }}>Earlier days are rebuilt from your trades and balances. Holder and exit data are only known for days Phron saved a check, so those days stay grey.</div>}
+            <DayRules r={r} i={end} />
+            <div className="note" style={{ marginTop: 12 }}>Earlier days are rebuilt from your trades and balances. Holder and exit data are only known for days Phron saved a check, so those days stay grey.</div>
           </section>
         )}
-        {!noData && !showDay && <section className="in" style={{ ["--i" as string]: 2 }}>
+        {!noData && isNow && <section className="in" style={{ ["--i" as string]: 2 }}>
           <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", marginBottom: 8 }}>
             <h2 className="sec">{looks.length ? "Needs a look" : "All within your rules"}</h2>
             <span className="cap">Updated {ago(r.generatedAt)}</span>
@@ -169,7 +181,7 @@ function View({ r }: { r: Review }) {
           )}
         </section>}
 
-        {!showDay && (stale.n > 0 || routeNotes.length > 0) && (
+        {isNow && (stale.n > 0 || routeNotes.length > 0) && (
           <section className="in" style={{ ["--i" as string]: 3, marginTop: 12, display: "flex", flexDirection: "column", gap: 8 }}>
             {stale.n > 0 && (
               <NoteGroup
@@ -187,13 +199,13 @@ function View({ r }: { r: Review }) {
             )}
           </section>
         )}
-        {!showDay && r.now.unpriced.length > 0 && (
+        {isNow && r.now.unpriced.length > 0 && (
           <div className="note in" style={{ ["--i" as string]: 3, marginTop: 8 }}>
             {r.now.unpriced.length} {r.now.unpriced.length === 1 ? "token has" : "tokens have"} no price ({nameList(r.now.unpriced.map((u) => u.symbol ?? "an unknown token"))}), so {r.now.unpriced.length === 1 ? "it is" : "they are"} left out of every total.
           </div>
         )}
 
-        {!showDay && isNow && room.length > 0 && (
+        {isNow && room.length > 0 && (
           <section className="in" style={{ ["--i" as string]: 4, marginTop: 20 }}>
             <h2 className="sec" style={{ marginBottom: 8 }}>Room before a limit</h2>
             <div className="panel">

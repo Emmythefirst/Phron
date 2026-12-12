@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { splitWeekPnl } from "./pnl.ts";
+import { splitWeekPnl, weekMovers } from "./pnl.ts";
 import { computeWeek } from "./week.ts";
 import { USDC_MINT, SOL_MINT, Snapshot } from "./types.ts";
 
@@ -42,4 +42,39 @@ describe("splitWeekPnl", () => {
     expect(p.lockedInUsd).toBe(0);
     expect(p.onPaperUsd).toBeCloseTo(10);
   });
+
+  it("counts a token bought and sold inside the week, which is in neither snapshot", () => {
+    const start: Snapshot = { ts: 0, holdings: [{ token: SOL_MINT, balance: 10, priceUsd: 100 }] };
+    const end: Snapshot = { ts: 7, holdings: [{ token: SOL_MINT, balance: 11, priceUsd: 100 }] };
+    // 1 SOL buys 500 TOK, which is later sold for 2 SOL
+    const swaps = [
+      { ts: 1, tx: "a", tokenIn: SOL_MINT, amountIn: 1, tokenOut: TOK, amountOut: 500, inUsd: 100, outUsd: 100 },
+      { ts: 2, tx: "b", tokenIn: TOK, amountIn: 500, tokenOut: SOL_MINT, amountOut: 2, inUsd: 200, outUsd: 200 },
+    ];
+    const p = splitWeekPnl({ start, end, flows: [], swaps });
+    expect(p.lockedInUsd).toBeCloseTo(100);
+    expect(p.totalBeforeCostsUsd).toBeCloseTo(computeWeek({ start, end, flows: [], swaps }).performanceUsd);
+    expect(p.perToken.find((t) => t.token === TOK)!.totalUsd).toBeCloseTo(100);
+  });
 });
+
+describe("weekMovers", () => {
+  it("names what moved the week, and the rows less swap costs add up to it", () => {
+    const start: Snapshot = { ts: 0, holdings: [{ token: SOL_MINT, balance: 10, priceUsd: 100 }, { token: "HELD", balance: 100, priceUsd: 1 }] };
+    const end: Snapshot = { ts: 7, holdings: [{ token: SOL_MINT, balance: 9, priceUsd: 100 }, { token: "HELD", balance: 100, priceUsd: 0.5 }, { token: TOK, balance: 400, priceUsd: 0.5 }] };
+    const input = { start, end, flows: [], swaps: [{ ts: 2, tx: "s", tokenIn: SOL_MINT, amountIn: 1, tokenOut: TOK, amountOut: 400, inUsd: 100, outUsd: 96 }] };
+    const m = weekMovers(input);
+    expect(m.rows.map((r) => [r.token, r.how, Math.round(r.usd)])).toEqual([[TOK, "bought", 104], ["HELD", "price", -50]]);
+    const w = computeWeek(input);
+    expect(m.rows.reduce((s, r) => s + r.usd, 0) + m.otherUsd - w.executionCostUsd).toBeCloseTo(w.performanceUsd, 9);
+  });
+
+  it("leaves out a token that arrived at an unknown price instead of calling it a gain", () => {
+    const start: Snapshot = { ts: 0, holdings: [] };
+    const end: Snapshot = { ts: 7, holdings: [{ token: TOK, balance: 10, priceUsd: 5 }] };
+    const flows = [{ ts: 1, tx: "f", token: TOK, amount: 10, usd: null, direction: "in" as const }];
+    expect(computeWeek({ start, end, flows, swaps: [] }).performanceUsd).toBe(0);
+    expect(weekMovers({ start, end, flows, swaps: [] }).rows).toEqual([]);
+  });
+});
+

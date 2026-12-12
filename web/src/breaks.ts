@@ -1,3 +1,4 @@
+import { isMinRule } from "./copy";
 import { dateLabel } from "./format";
 import type { Break, Review, RuleKey } from "./types";
 
@@ -14,7 +15,7 @@ export function causeShort(r: Review, b: Break): string | null {
     case "transfer": return `${since}, from a transfer`;
     case "mixed": return `${since}, from trades and transfers`;
     case "rule": return `${since}, after you tightened it`;
-    case "before": return `Over since before ${d}`;
+    case "before": return `${isMinRule(b.rule) ? "Under" : "Over"} since before ${d}`;
     default: return null;
   }
 }

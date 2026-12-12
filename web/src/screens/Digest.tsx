@@ -6,6 +6,7 @@ import { breaksInWeek, causeSentence } from "../breaks";
 import { RULE_LABEL, focusToken } from "../copy";
 import { MINUS, RING_NAME, dateLabel, usd } from "../format";
 import { useStore } from "../store";
+import { MoneyHeadline, Movers } from "../components/WeekMoney";
 import type { Narration, Review } from "../types";
 
 export default function Digest({ week }: { week?: number }) {
@@ -48,9 +49,6 @@ function View({ r, week }: { r: Review; week?: number }) {
   const focus = focusToken(r);
   const started = breaksInWeek(r, idx).slice(0, 4);
   const added = x.inflowsUsd - x.outflowsUsd;
-  const delta = x.endValueUsd - x.startValueUsd;
-  const quiet = Math.abs(x.performanceUsd) < 0.005 && w.swaps === 0 && Math.abs(added) < 0.005;
-  const nowDiffers = latest && Math.abs(r.now.totalUsd - x.endValueUsd) > Math.max(1, r.now.totalUsd * 0.02);
 
   useEffect(() => {
     if (!address) return;
@@ -73,11 +71,63 @@ function View({ r, week }: { r: Review; week?: number }) {
           </select>
         </div>
 
+        <div style={{ marginTop: 12 }}><MoneyHeadline week={w} latest={latest} /></div>
+        <div className="panel in" style={{ ["--i" as string]: 3, marginTop: 16, display: "grid", gridTemplateColumns: "repeat(4,minmax(0,1fr))" }}>
+          {[
+            { k: "Start", v: usd(x.startValueUsd), c: undefined },
+            { k: "Added, net", v: signed(added), c: added > 0.005 ? "var(--ok-ink)" : undefined },
+            { k: "Gain or loss", v: signed(x.performanceUsd), c: undefined },
+            { k: "End", v: usd(x.endValueUsd), c: undefined },
+          ].map((c, i) => (
+            <div key={c.k} style={{ padding: 12, borderLeft: i ? "1px solid var(--line)" : undefined, background: i === 3 ? "var(--surface)" : undefined }}>
+              <div className="rs">{c.k}</div><div className="num rt" style={{ fontSize: 15, color: c.c }}>{c.v}</div>
+            </div>
+          ))}
+        </div>
+
+        <div style={{ marginTop: 24 }}><Movers r={r} week={w} latest={latest} /></div>
+
+        <section className="card in" style={{ ["--i" as string]: 2, marginTop: 16, padding: 16 }} aria-live="polite">
+          <div className="cap" style={{ marginBottom: 8 }}>In summary</div>
+          {!latest ? <p className="cap" style={{ margin: 0 }}>The written note covers the newest week only. The numbers for this week are on this page.</p> :
+            nar === "loading" ? (<><Skeleton h={14} /><Skeleton h={14} w="92%" mt={8} /></>) :
+            nar ? (<><p style={{ margin: 0, fontSize: 15, lineHeight: "22px", color: "var(--ink2)", maxWidth: "62ch", textWrap: "pretty" }}>{nar.text}</p></>) :
+              <p className="cap" style={{ margin: 0 }}>The written summary is not available right now. The numbers below are.</p>}
+        </section>
+
+        <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 32 }}><h2 className="sec">Versus holding</h2><Badge tone="mute">Hindsight</Badge></div>
+        <p className="cap" style={{ margin: "2px 0 8px" }}>What would have happened if you had made no trades. This looks back, so it is not a forecast or a verdict.</p>
+        <div className="panel">
+          {[
+            { k: "If you had changed nothing", v: x.marketEffectUsd, b: false },
+            { k: "Your trades, before costs", v: x.tradingEffectBeforeCostsUsd, b: false },
+            { k: "Swap costs", v: -x.executionCostUsd, b: false },
+            { k: "Net result", v: x.performanceUsd, b: true },
+          ].map((row) => (
+            <div key={row.k} className="row" style={{ minHeight: 44 }}>
+              <span className="grow1 rt" style={{ fontWeight: row.b ? 500 : 400, color: "var(--ink2)" }}>{row.k}</span>
+              <span className="num rt" style={{ color: tone(row.v) }}>{signed(row.v)}</span>
+            </div>
+          ))}
+        </div>
+        {w.swaps === 0 && <p className="cap" style={{ margin: "8px 0 0" }}>No trades were found in this week, so the comparison is just the market.</p>}
+
+        <h2 className="sec" style={{ marginTop: 32 }}>Locked in and on paper</h2>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(2,minmax(0,1fr))", gap: 8, marginTop: 8 }}>
+          <div className="card" style={{ padding: "14px 16px" }}><div className="rs">Locked in</div><div className="num" style={{ fontSize: 24, lineHeight: "28px", fontWeight: 500, color: tone(w.pnl.lockedInUsd), letterSpacing: "-.03em" }}>{signed(w.pnl.lockedInUsd)}</div><div className="rs" style={{ marginTop: 2 }}>From what you sold</div></div>
+          <div className="card" style={{ padding: "14px 16px" }}><div className="rs">On paper</div><div className="num" style={{ fontSize: 24, lineHeight: "28px", fontWeight: 500, color: "var(--ink)", letterSpacing: "-.03em" }}>{signed(w.pnl.onPaperUsd)}</div><div className="rs" style={{ marginTop: 2 }}>Tokens you still hold</div></div>
+        </div>
+
+        {x.unpriced.length > 0 && (
+          <div className="note" style={{ marginTop: 16 }}>Left out of this week because no price was found: {x.unpriced.map((u) => `${u.symbol ?? "unknown"} (${u.reason})`).join(", ")}.</div>
+        )}
+
+        <h2 className="sec" style={{ marginTop: 32 }}>Your rules</h2>
         <div className="in" style={{ ["--i" as string]: 0, marginTop: 12 }}>
-          <h1 className="h1 statement" style={{ margin: 0, textWrap: "balance" }}>
+          <h2 className="h1 statement second" style={{ margin: 0, textWrap: "balance" }}>
             {cmp.known === 0 ? "No rule could be checked." : <><span className="num">{cmp.kept} of {cmp.known}</span> rule-days kept.</>}{" "}
             <span className="dim">{cmp.known === 0 ? "Phron has no data for these days." : slipped > 0 ? <><span style={{ whiteSpace: "nowrap" }}>{slipped} slipped</span> {period}.</> : `Nothing slipped ${period}.`}</span>
-          </h1>
+          </h2>
           {diff != null && cmp.known > 0 && (
             <p style={{ margin: "8px 0 0", fontSize: 15, lineHeight: "22px", color: "var(--ink2)" }}>
               {diff > 0 ? <b style={{ color: "var(--ok-ink)", fontWeight: 500 }}>Up {diff}</b> : diff < 0 ? <b style={{ color: "var(--bad-ink)", fontWeight: 500 }}>Down {-diff}</b> : <b style={{ fontWeight: 500 }}>The same</b>} on the week before ({cmp.prev!.kept} of {cmp.prev!.known}).
@@ -117,76 +167,13 @@ function View({ r, week }: { r: Review; week?: number }) {
           </section>
         )}
 
-        <section className="card in" style={{ ["--i" as string]: 2, marginTop: 16, padding: 16 }} aria-live="polite">
-          <div className="cap" style={{ marginBottom: 8 }}>In plain words</div>
-          {!latest ? <p className="cap" style={{ margin: 0 }}>The written note covers the newest week only. The numbers for this week are on this page.</p> :
-            nar === "loading" ? (<><Skeleton h={14} /><Skeleton h={14} w="92%" mt={8} /></>) :
-            nar ? (<><p style={{ margin: 0, fontSize: 15, lineHeight: "22px", color: "var(--ink2)", maxWidth: "62ch", textWrap: "pretty" }}>{nar.text}</p>
-              <div style={{ marginTop: 10 }}><Badge tone="mute">{nar.source === "claude" ? "Written by Claude from verified numbers" : "Plain summary"}</Badge></div></>) :
-              <p className="cap" style={{ margin: 0 }}>The written summary is not available right now. The numbers below are.</p>}
-        </section>
-
-        <h2 className="sec" style={{ marginTop: 32 }}>What the money did</h2>
-        <div className="in" style={{ ["--i" as string]: 3, marginTop: 8 }}>
-          <div className="lbl sub" style={{ fontWeight: 400 }}>Worth at the end of {lastDay}</div>
-          <div className="big">{usd(x.endValueUsd)}</div>
-          <p style={{ margin: "6px 0 0", fontSize: 15, lineHeight: "22px", color: "var(--ink2)" }}>
-            {quiet ? "A quiet week. Nothing moved beyond price changes." : (
-              <>{delta >= 0 ? "Up" : "Down"} {usd(Math.abs(delta))} over the week.{Math.abs(added) >= 0.005 ? <> You {added > 0 ? "added" : "withdrew"} {usd(Math.abs(added))}, and your holdings {x.performanceUsd >= 0 ? "gained" : "lost"} {usd(Math.abs(x.performanceUsd))}.</> : <> Your holdings {x.performanceUsd >= 0 ? "gained" : "lost"} {usd(Math.abs(x.performanceUsd))}.</>}</>
-            )}
-          </p>
-          {nowDiffers && (
-            <p className="cap" style={{ margin: "6px 0 0" }}>Worth now is {usd(r.now.totalUsd)}. This review stops at the end of {lastDay}, so newer trades and today's prices are not in it.</p>
-          )}
-        </div>
-
-        <div className="panel in" style={{ ["--i" as string]: 3, marginTop: 16, display: "grid", gridTemplateColumns: "repeat(4,minmax(0,1fr))" }}>
-          {[
-            { k: "Start", v: usd(x.startValueUsd), c: undefined },
-            { k: "Added", v: signed(added), c: added > 0.005 ? "var(--ok-ink)" : undefined },
-            { k: "Holdings", v: signed(x.performanceUsd), c: undefined },
-            { k: "End", v: usd(x.endValueUsd), c: undefined },
-          ].map((c, i) => (
-            <div key={c.k} style={{ padding: 12, borderLeft: i ? "1px solid var(--line)" : undefined, background: i === 3 ? "var(--surface)" : undefined }}>
-              <div className="rs">{c.k}</div><div className="num rt" style={{ fontSize: 15, color: c.c }}>{c.v}</div>
-            </div>
-          ))}
-        </div>
-
-        <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 32 }}><h2 className="sec">Versus holding</h2><Badge tone="mute">Hindsight</Badge></div>
-        <p className="cap" style={{ margin: "2px 0 8px" }}>What would have happened if you had made no trades. This looks back, so it is not a forecast or a verdict.</p>
-        <div className="panel">
-          {[
-            { k: "If you had changed nothing", v: x.marketEffectUsd, b: false },
-            { k: "Your trades, before costs", v: x.tradingEffectBeforeCostsUsd, b: false },
-            { k: "Swap costs", v: -x.executionCostUsd, b: false },
-            { k: "Net result", v: x.performanceUsd, b: true },
-          ].map((row) => (
-            <div key={row.k} className="row" style={{ minHeight: 44 }}>
-              <span className="grow1 rt" style={{ fontWeight: row.b ? 500 : 400, color: "var(--ink2)" }}>{row.k}</span>
-              <span className="num rt" style={{ color: tone(row.v) }}>{signed(row.v)}</span>
-            </div>
-          ))}
-        </div>
-        {w.swaps === 0 && <p className="cap" style={{ margin: "8px 0 0" }}>No trades were found in this week, so the comparison is just the market.</p>}
-
-        <h2 className="sec" style={{ marginTop: 32 }}>Locked in and on paper</h2>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(2,minmax(0,1fr))", gap: 8, marginTop: 8 }}>
-          <div className="card" style={{ padding: "14px 16px" }}><div className="rs">Locked in</div><div className="num" style={{ fontSize: 24, lineHeight: "28px", fontWeight: 500, color: tone(w.pnl.lockedInUsd), letterSpacing: "-.03em" }}>{signed(w.pnl.lockedInUsd)}</div><div className="rs" style={{ marginTop: 2 }}>From what you sold</div></div>
-          <div className="card" style={{ padding: "14px 16px" }}><div className="rs">On paper</div><div className="num" style={{ fontSize: 24, lineHeight: "28px", fontWeight: 500, color: "var(--ink)", letterSpacing: "-.03em" }}>{signed(w.pnl.onPaperUsd)}</div><div className="rs" style={{ marginTop: 2 }}>Tokens you still hold</div></div>
-        </div>
-
-        {x.unpriced.length > 0 && (
-          <div className="note" style={{ marginTop: 16 }}>Left out of this week because no price was found: {x.unpriced.map((u) => `${u.symbol ?? "unknown"} (${u.reason})`).join(", ")}.</div>
-        )}
-
         {focus && <a className="btn btn-primary" style={{ marginTop: 24 }} href={`#/options/${focus.token}`}>See options for {focus.symbol ?? "this token"}</a>}
 
         <details style={{ marginTop: 16 }}>
           <summary className="rt" style={{ cursor: "pointer", minHeight: 44, display: "flex", alignItems: "center", fontWeight: 500 }}>How these numbers are made</summary>
           <ul className="cap" style={{ margin: "4px 0 0", paddingLeft: 18, display: "flex", flexDirection: "column", gap: 6 }}>
             {r.dataNotes.map((n) => <li key={n}>{n}</li>)}
-            <li>Phron calculates every figure itself. Claude only rewrites the verified numbers into sentences and is checked against them.</li>
+            <li>Phron calculates every figure itself and rewrites the verified numbers into sentences and is checked against them.</li>
           </ul>
         </details>
         <Credit show={["data", "quotes"]} note="Prices, balances and trade history." />

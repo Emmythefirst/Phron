@@ -69,7 +69,8 @@ export async function runWeekly(log = console.log) {
       const r = await reviewForWallet(w.address);
       const facts = factsForLastWeek(r);
       const n = await narrate(facts);
-      await saveReport(w.address, facts.week.start, facts, n.text, n.source);
+      // the facts carry dates as people read them; the table needs a real date
+      await saveReport(w.address, isoDay(r.weeks[r.weeks.length - 1].startTs), facts, n.text, n.source);
       if (w.email && w.email_weekly) {
         const m = weeklyEmail(weeklySummary(r), APP_URL(), w.address);
         const status = await queueAndSend({ wallet: w.address, kind: "weekly", day: today, to: w.email, ...m });

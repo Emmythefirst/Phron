@@ -13,8 +13,7 @@ export interface NarrationFacts {
   /** rule-days kept out of the rule-days that could be checked in the last 7 days (the same "X of Y" shown on Home) */
   ruleDaysKept: number;
   ruleDaysChecked: number;
-  startValueUsd: number;
-  endValueUsd: number;
+  /** what the priced holdings gained or lost, with money added or taken out already removed */
   performanceUsd: number;
   swapsThisWeek: number;
   depositsOrWithdrawals: number;
@@ -29,7 +28,7 @@ export function factsForLastWeek(r: Review): NarrationFacts {
     // endTs is the midnight that closes the week, so the last day it covers is the day before
     week: { start: day(w.startTs), end: day(w.endTs - 1) },
     ruleDaysKept: r.rings.kept, ruleDaysChecked: knownRuleDays(r.rings),
-    startValueUsd: round(x.startValueUsd), endValueUsd: round(x.endValueUsd), performanceUsd: round(x.performanceUsd),
+    performanceUsd: round(x.performanceUsd),
     swapsThisWeek: w.swaps, depositsOrWithdrawals: w.flows, unpricedTokens: x.unpriced.length,
   };
 }
@@ -37,14 +36,15 @@ export function factsForLastWeek(r: Review): NarrationFacts {
 /** Money as people read it: a minus sign, a dollar sign, thousands separators and two decimals. */
 const usd = (n: number) => (n < 0 ? "-" : "") + "$" + Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-/** Deterministic fallback: short plain sentences built straight from the facts. Rules first, then the money. */
+/** Deterministic fallback: short plain sentences built straight from the facts. The money first, then the rules. */
 export function templateNarration(f: NarrationFacts): string {
+  const p = f.performanceUsd;
   const parts = [
+    (Math.abs(p) < 0.005 ? "Your holdings did not move" : "Your holdings " + (p > 0 ? "gained " : "lost ") + usd(Math.abs(p))) + " between " + f.week.start + " and " + f.week.end + ", not counting money you added or took out.",
+    f.swapsThisWeek === 0 ? "You made no swaps." : "You made " + f.swapsThisWeek + (f.swapsThisWeek === 1 ? " swap." : " swaps."),
     f.ruleDaysChecked > 0
       ? "You kept " + f.ruleDaysKept + " of " + f.ruleDaysChecked + " rule-days over the last 7 days."
       : "There are not enough checked days yet to count rule-days.",
-    "Between " + f.week.start + " and " + f.week.end + ", the priced part of your wallet went from " + usd(f.startValueUsd) + " to " + usd(f.endValueUsd) + ", leaving out deposits and withdrawals.",
-    f.swapsThisWeek === 0 ? "You made no swaps." : "You made " + f.swapsThisWeek + (f.swapsThisWeek === 1 ? " swap." : " swaps."),
   ];
   if (f.unpricedTokens > 0) parts.push(f.unpricedTokens + (f.unpricedTokens === 1 ? " token could not be priced and is left out." : " tokens could not be priced and are left out."));
   parts.push("This is information about your own wallet, not financial advice.");
@@ -53,11 +53,12 @@ export function templateNarration(f: NarrationFacts): string {
 
 const SYSTEM = `You write the short weekly check-up note for Phron, an app for people who are new to crypto. Phron's idea: people set their own rules for their wallet, and Phron counts the days they kept them.
 You receive a JSON object of already-verified facts. Write 2 to 3 plain-English sentences, under 60 words before the closing line.
-Order: first how the person did against their own rules (ruleDaysKept of ruleDaysChecked). Then, in one sentence, what the priced part of the wallet did over the week (startValueUsd to endValueUsd, between the dates in week).
+Order: first what the holdings gained or lost this week (performanceUsd: negative is a loss), saying that money added or taken out is not counted. Then, in one sentence, how the person did against their own rules (ruleDaysKept of ruleDaysChecked).
 Hard rules:
 - Say "rule-days", never "rules". A rule-day is one ring kept inside the person's own limits on one day.
 - Use only numbers that appear in the JSON. Never calculate, add, round differently or invent a number. Write dollar figures with two decimals and a comma for thousands, like $1,390.98.
-- Sentence one is exactly "You kept X of Y rule-days in the last 7 days." with nothing added to it.
+- Sentence one is exactly "Your holdings gained $X this week, not counting money you added or took out." using "lost" when performanceUsd is negative. If it is 0, "Your holdings did not move this week."
+- The rules sentence is exactly "You kept X of Y rule-days in the last 7 days."
 - Write dates as they appear in week, like "Dec 4". Do not mention anything the JSON does not contain.
 - Describe what happened. Never tell them what to buy, sell or hold.
 - Never use the words "safe", "should", "mistake", "recommend" or "guarantee".
@@ -81,6 +82,9 @@ export function validateNarration(text: string, facts: NarrationFacts): string |
   if (BANNED.test(text)) return "banned wording";
   const n = checkNumbers(text, facts, ALLOWED_SMALL);
   if (!n.ok) return `numbers not in the facts: ${n.unknown.join(", ")}`;
+  // the number check compares sizes, not signs, so a loss written as a gain has to be caught here
+  if (facts.performanceUsd < 0 && /\b(gain(?:ed|s)?|grew|rose)\b/i.test(text)) return "wrong direction";
+  if (facts.performanceUsd > 0 && /\b(lost|loss|fell|dropped)\b/i.test(text)) return "wrong direction";
   return null;
 }
 

@@ -1,5 +1,5 @@
 import { cgGet } from "./client.ts";
-import { USDC_MINT, USDT_MINT } from "../engine/types.ts";
+import { SOL_MINT, USDC_MINT, USDT_MINT } from "../engine/types.ts";
 
 const DAY = 86400;
 const TTL = 10 * 60 * 1000;
@@ -10,6 +10,20 @@ const cache = new Map<string, { at: number; v: DailyCloses }>();
 
 export const dayStart = (ts: number) => Math.floor(ts / DAY) * DAY;
 
+/**
+ * A daily market chart stamps each price at 00:00 UTC, which is the close of the day before; its last point is now.
+ * Turned into the same "day -> close" shape the pool candles have.
+ */
+export function closesFromChart(points: [number, number][], nowTs: number): DailyCloses {
+  const m: DailyCloses = new Map();
+  for (const [ms, price] of points) {
+    const ts = Math.floor(Number(ms) / 1000);
+    if (!(Number(price) > 0) || !Number.isFinite(ts)) continue;
+    m.set(ts === dayStart(ts) ? ts - DAY : dayStart(Math.min(ts, nowTs)), Number(price));
+  }
+  return m;
+}
+
 /** Daily candles for a token's most liquid pool. Gaps are filled with the prior close. */
 export async function dailyCloses(token: string, days = 70): Promise<DailyCloses> {
   const hit = cache.get(token);
@@ -19,6 +33,14 @@ export async function dailyCloses(token: string, days = 70): Promise<DailyCloses
     // stablecoins are valued at $1 in history (stated in the data notes)
     const today = dayStart(Date.now() / 1000);
     for (let i = 0; i <= days; i++) m.set(today - i * DAY, 1);
+  } else if (token === SOL_MINT) {
+    // wrapped SOL's top pool can be days old, which would leave SOL unpriced before it: use SOL's own market history
+    try {
+      const r = await cgGet("/coins/solana/market_chart", { vs_currency: "usd", days, interval: "daily" });
+      for (const [t, p] of closesFromChart(r.prices ?? [], Math.floor(Date.now() / 1000))) m.set(t, p);
+    } catch {
+      return m; // not cached: without SOL's history every past figure is wrong, so try again next time
+    }
   } else {
     try {
       // include_inactive_source: tokens whose pools stopped trading return 404 without it

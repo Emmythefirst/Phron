@@ -1,4 +1,5 @@
-/* Real data from a public Solana wallet, captured from Phron's own API on 11 Dec 2026 (rings, limits, Jupiter quotes, one week of trades). Nothing here is invented. */
+/* Real data from a public Solana wallet, captured from Phron's own API on 11 Dec 2026 (rings, limits, Jupiter quotes). The week's money was recomputed on 12 Dec after
+   fixing a calculation that counted deposits as gains. Nothing here is invented. */
 export type Day = "ok" | "breach" | "unknown";
 export const SNAP = {
   "wallet": "2rtb…D7EE",
@@ -149,21 +150,21 @@ export const SNAP = {
     }
   },
   "week": {
-    "label": "Dec 4 to Dec 11",
-    "start": 77.29,
-    "end": 1390.98,
-    "market": -0.2,
-    "trades": 1393.93,
-    "costs": 37.38,
-    "net": 1356.36,
+    "label": "Dec 4 to Dec 10",
+    "start": 80.75,
+    "end": 1391.91,
+    "market": -0.44,
+    "trades": 26.42,
+    "costs": 43.62,
+    "net": -17.64,
     "swaps": 21,
-    "added": 20.82,
-    "withdrawn": 63.48
+    "added": 1706.15,
+    "withdrawn": 377.35
   },
   "events": [
     {
       "day": 5,
-      "text": "Swapped $221 of SOL for NOVA"
+      "text": "Swapped $224 of USDC for NOVA"
     },
     {
       "day": 6,

@@ -94,6 +94,16 @@ function View({ r }: { r: Review }) {
           ) : (
             <>
               <div className="h2" style={{ marginTop: 12, fontSize: 20, lineHeight: "24px" }}>{preview.headline}</div>
+              <p style={{ margin: "6px 0 0", fontSize: 14, lineHeight: "20px", color: "var(--ink2)" }}>{preview.worth}</p>
+              {preview.moved.length > 0 && (
+                <>
+                  <div className="rt" style={{ marginTop: 12 }}>What moved it</div>
+                  <ul style={{ margin: "4px 0 0", paddingLeft: 18, fontSize: 14, lineHeight: "20px", color: "var(--ink2)" }}>
+                    {preview.moved.map((l, i) => <li key={i}>{l}</li>)}
+                  </ul>
+                </>
+              )}
+              <p style={{ margin: "12px 0 0", fontSize: 14, lineHeight: "20px", color: "var(--ink2)" }}>{preview.rules}</p>
               {preview.started.length > 0 && (
                 <>
                   <div className="rt" style={{ marginTop: 12 }}>What started this week</div>
@@ -103,7 +113,6 @@ function View({ r }: { r: Review }) {
                   {preview.more > 0 && <p className="cap" style={{ margin: "4px 0 0" }}>And {preview.more} more.</p>}
                 </>
               )}
-              <p style={{ margin: "12px 0 0", fontSize: 14, lineHeight: "20px", color: "var(--ink2)" }}>{preview.worth}</p>
             </>
           )}
           <div style={{ marginTop: 14, paddingTop: 12, borderTop: "1px solid var(--line)", fontSize: 13, fontWeight: 500, color: "var(--blue)" }}>Open the full review</div>
