@@ -304,14 +304,17 @@ export function lastSevenTs(r: Review, end: number = r.dayTs.length - 1): number
   return r.dayTs.slice(lo, end + 1).map((t, k) => (lo + k >= last ? t : t - 86400));
 }
 
-const BROKEN = "var(--breach)";
+const BROKEN = "var(--breach-ring)";
+const RING_W = 11, RING_GAP = 3;
 const UNKNOWN = "var(--unknown)";
 
 export function Rings({ days, labelTs, size = 148, hot }: { days: RingDays; labelTs: number[]; size?: number; hot?: Ring | null }) {
-  const order: { ring: Ring; r: number }[] = [
-    { ring: "allocation", r: 62 }, { ring: "exposure", r: 48 }, { ring: "exitReady", r: 34 },
-    ...(days.habits.length > 0 ? [{ ring: "habits" as Ring, r: 20 }] : []),
-  ];
+  // with the habits ring on, four have to share the space: a little thinner and closer
+  const four = days.habits.length > 0;
+  const ringW = four ? 9.5 : RING_W;
+  const order: { ring: Ring; r: number }[] = four
+    ? [{ ring: "allocation", r: 66 }, { ring: "exposure", r: 53 }, { ring: "exitReady", r: 40 }, { ring: "habits", r: 27 }]
+    : [{ ring: "allocation", r: 65 }, { ring: "exposure", r: 49 }, { ring: "exitReady", r: 33 }];
   const label = order.map(({ ring }) => {
     const d = days[ring];
     const kept = d.filter((x) => x === "ok").length;
@@ -320,18 +323,25 @@ export function Rings({ days, labelTs, size = 148, hot }: { days: RingDays; labe
   }).join(". ");
   return (
     <svg className="ringsvg" width={size} height={size} viewBox="0 0 148 148" role="img" aria-label={`${order.length === 4 ? "Four" : "Three"} rings, one segment per day, ${labelTs.length ? weekday(labelTs[0]) + " to " + weekday(labelTs[labelTs.length - 1]) : "last 7 days"}. ${label}.`} style={{ flex: "none" }}>
-      {order.map(({ ring, r }, ri) =>
-        days[ring].map((s, i) => (
-          <circle
-            key={ring + i}
-            className="ringseg"
-            style={{ opacity: hot && hot !== ring ? 0.18 : 1, stroke: s === "ok" ? RING_COLOR[ring] : s === "breach" ? BROKEN : UNKNOWN }}
-            cx="74" cy="74" r={r} fill="none" pathLength="70"
-            strokeDashoffset={-10 * i} transform="rotate(-90 74 74)"
-            strokeWidth={s === "unknown" ? 3 : 9}
-            strokeDasharray="8.6 61.4"
-          />
-        ))
+      {order.map(({ ring, r }) =>
+        days[ring].map((st, i) => {
+          const w = st === "unknown" ? 3 : ringW;
+          // the circle is 70 units round, 10 a day; a rounded end sticks out by half the stroke, so it is taken off the dash
+          const unit = (2 * Math.PI * r) / 70;
+          const cap = w / 2 / unit, gap = RING_GAP / unit;
+          const dash = Math.max(0.01, 10 - 2 * cap - gap);
+          return (
+            <circle
+              key={ring + i}
+              className="ringseg"
+              style={{ opacity: hot && hot !== ring ? 0.18 : 1, stroke: st === "ok" ? RING_COLOR[ring] : st === "breach" ? BROKEN : UNKNOWN }}
+              cx="74" cy="74" r={r} fill="none" pathLength="70"
+              strokeDashoffset={-(10 * i + cap + gap / 2)} transform="rotate(-90 74 74)"
+              strokeWidth={w} strokeLinecap="round"
+              strokeDasharray={`${dash} ${70 - dash}`}
+            />
+          );
+        })
       )}
     </svg>
   );
@@ -350,7 +360,7 @@ export function Cells({ days, size = 16, label }: { days: DayStatus[]; size?: nu
 export function Legend() {
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 16, marginTop: 14, paddingTop: 12, borderTop: "1px solid var(--line)" }}>
-      <span className="cap" style={{ display: "flex", alignItems: "center", gap: 6 }}><span className="mark" style={{ background: "var(--kept)" }} />Kept</span>
+      <span className="cap" style={{ display: "flex", alignItems: "center", gap: 6 }}><span className="mark3" aria-hidden="true">{(["allocation", "exposure", "exitReady"] as Ring[]).map((k) => <i key={k} style={{ background: RING_COLOR[k] }} />)}</span>Kept</span>
       <span className="cap" style={{ display: "flex", alignItems: "center", gap: 6 }}><span className="mark" style={{ background: BROKEN }} />Broken</span>
       <span className="cap" style={{ display: "flex", alignItems: "center", gap: 6 }}><span style={{ width: 10, height: 3, borderRadius: 2, background: "var(--line2)" }} />No data yet</span>
     </div>

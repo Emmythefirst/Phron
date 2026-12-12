@@ -561,3 +561,50 @@ html[data-theme="dark"] .grpkids,html[data-theme="dark"] .grprow+.grprow{border-
 
 /* why a break began: one line under the row, a shade stronger than the sub line */
 .why{color:var(--ink2)}
+
+/* ======== design pass (trial): tighter rhythm, stronger secondary text, hairline cards, crafted rings and chart ======== */
+:root{--sub:#55555C;--breach-ring:#F1A198;--hair:rgb(0 0 0 / .09);--elev:0 0 0 1px var(--hair),0 1px 2px rgb(0 0 0 / .05),0 10px 24px -18px rgb(0 0 0 / .25)}
+html[data-theme="dark"]{--sub:#B6B6C0;--card:#1A1A1F;--breach:#74332E;--breach-ring:#B5574E;--hair:rgb(255 255 255 / .11);--elev:0 0 0 1px var(--hair),0 1px 2px rgb(0 0 0 / .45),0 12px 28px -18px rgb(0 0 0 / .7)}
+.dim{color:#56565D}
+html[data-theme="dark"] .dim{color:#ADADB7}
+
+/* Home rhythm: the blocks sit about a quarter closer */
+.weekstrip{margin-top:14px;justify-content:flex-start;gap:6px;max-width:none}
+@media (min-width:900px){.weekstrip{gap:10px}}
+.stats{margin-top:14px;gap:10px}
+.cols{margin-top:12px}
+@media (min-width:900px){.cols{margin-top:16px;gap:20px}}
+.ringcard{padding:16px 20px}
+
+/* week strip: a little larger, and today is unmistakable */
+.wc{width:min(48px,calc((100vw - 76px) / 7));height:auto;aspect-ratio:1}
+.wc.today.wc-breach{background:var(--breach-ring);color:#2A0B08}
+.wc.today.sel{box-shadow:0 0 0 2px var(--card),0 0 0 5px var(--blue)}
+
+/* legend and tags */
+.mark3{display:inline-flex;gap:2px}
+.mark3 i{width:4px;height:10px;border-radius:2px}
+.badge{height:18px;padding:0 7px;border-radius:5px;font-size:11.5px;line-height:18px}
+
+/* look-back bar, shorter; the closing line sits under its button */
+.scrub-track{height:32px}
+.cols .col-l>a.row{margin-top:2px!important}
+
+/* Insights rhythm */
+.cols-ins{margin-top:18px}
+.col-l-ins,.col-r-ins{gap:12px}
+.insight{padding:16px 18px}
+
+/* portfolio chart */
+.vc-line{stroke-width:2.5}
+.vc-area{fill:var(--blue);opacity:.11}
+html[data-theme="dark"] .vc-area{opacity:.15}
+.vc-grid{stroke:var(--line);stroke-width:1}
+.vc-exitline{stroke:var(--blue);stroke-width:1.25;stroke-dasharray:4 4}
+.vc-exit{fill:var(--blue);stroke:var(--card);stroke-width:2}
+.vc-key.exit{background:var(--blue);box-shadow:none}
+.vc-delta b{font-weight:600}
+.vchart .seg button.on{box-shadow:inset 0 0 0 1.5px var(--blue);color:var(--ink)}
+.cols-hold{margin-top:12px}
+.bring .sv{font-size:42px;line-height:46px}
+.bring .cap{font-size:13px;line-height:19px;color:var(--ink2)}

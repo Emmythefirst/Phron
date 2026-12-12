@@ -47,7 +47,7 @@ function View({ r }: { r: Review }) {
         <h1 className="sr">Portfolio</h1>
         <div className="in" style={{ ["--i" as string]: 0, marginTop: 16 }}><ValueChart r={r} exit={ex.exit} today={today} /></div>
         <div className="cols cols-hold">
-        <div className="col-l in" style={{ ["--i" as string]: 1 }}>
+        <div className="col-l bring in" style={{ ["--i" as string]: 1 }}>
           <div className="lbl">What it would really bring in</div>
           <div className="sv num" style={{ marginTop: 6 }}>{usd(ex.exit)}</div>
           <p className="cap" style={{ margin: "6px 0 0" }}>
@@ -96,7 +96,7 @@ function View({ r }: { r: Review }) {
                   <div className="chg num" title="Since yesterday's close, 00:00 UTC" style={{ color: h.changePct == null ? "var(--sub)" : h.changePct >= 0 ? "var(--ok-ink)" : "var(--bad-ink)" }}>{h.changePct == null ? "" : change(h.changePct)}</div>
                   <div className="amt">
                     <div className="rt num">{usd(h.paperUsd)}</div>
-                    <div className="rs num" style={ex.tone === "bad" ? { color: "var(--bad-ink)", fontWeight: 500 } : undefined}>{ex.text}</div>
+                    <div className="rs num" style={ex.tone === "bad" ? { color: "var(--bad-ink)", fontWeight: 600 } : undefined}>{ex.text}</div>
                   </div>
                 </a>
               );

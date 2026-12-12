@@ -21,7 +21,7 @@ export function WeekStrip({ r, end, sel, onPick }: { r: Review; end: number; sel
           <div key={i} className="wd in" style={{ ["--i" as string]: 1 + k * 0.6 }}>
             <span className="wl" aria-hidden="true">{weekday(ts).charAt(0)}</span>
             <button
-              className={`wc wc-${s}${i === sel ? " sel" : ""}`}
+              className={`wc wc-${s}${i === sel ? " sel" : ""}${i === r.dayTs.length - 1 ? " today" : ""}`}
               aria-pressed={i === sel}
               aria-label={`${weekday(ts)} ${dateLabel(ts)}: ${STATE_WORD[s]}`}
               onClick={() => onPick(i)}
