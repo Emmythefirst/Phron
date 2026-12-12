@@ -103,6 +103,16 @@ BASE=http://localhost:8787 ADMIN_TOKEN=... npm run e2e   # against a running ser
 cd ../web && npm run typecheck
 ```
 
+## Deploy
+
+One service serves both the API and the web app. The `Dockerfile` builds them, and `railway.json` points Railway at it, with `/api/health` as the health check.
+
+1. Create a Railway project from this repository and add a PostgreSQL database to it.
+2. On the app service, set `COINGECKO_API_KEY`, `DATABASE_URL` (reference the database service), `SESSION_SECRET` (a new long random string) and `APP_URL` (the public address). `ANTHROPIC_API_KEY`, `RESEND_API_KEY` and `SAMPLE_WALLET` are optional.
+3. Generate a public domain.
+
+Run a single instance: the daily and weekly jobs run inside the server.
+
 ## How it is built
 
 ```

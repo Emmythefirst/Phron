@@ -1,0 +1,11 @@
+# Never put keys or local notes into the image
+**/.env
+**/.env.*
+!**/.env.example
+progress.md
+.claude
+.git
+
+**/node_modules
+**/dist
+docs
