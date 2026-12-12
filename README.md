@@ -6,15 +6,15 @@ Phron is for casual holders who own a few long-tail tokens and have no idea how 
 
 Built for the **CoinGecko x Superteam "Long Tail" hackathon**, Consumer Apps track.
 
-![Phron landing page](docs/screenshots/1-landing.png)
+**Live app:** https://phron-production.up.railway.app
 
-| Home: this week, clean streak, what you could really sell for | Portfolio: paper value over time, real logos, price trends |
+| Overview: the week's money and which tokens moved it | Weekly review: what was added, what was gained or lost, what moved it |
 | --- | --- |
-| ![Home](docs/screenshots/2-home.png) | ![Portfolio](docs/screenshots/3-portfolio.png) |
+| ![Overview](docs/screenshots/1-overview.png) | ![Weekly review](docs/screenshots/2-weekly-review.png) |
 
-| Insights: weekly reflection, every day on a calendar, your rules | Options: what a sell costs, checked against your rules |
+| Portfolio: paper value against what it would sell for | Options: what a sell costs, checked against your rules |
 | --- | --- |
-| ![Insights](docs/screenshots/4-insights.png) | ![Options](docs/screenshots/5-options.png) |
+| ![Portfolio](docs/screenshots/3-portfolio.png) | ![Options](docs/screenshots/4-options.png) |
 
 ## What it does
 

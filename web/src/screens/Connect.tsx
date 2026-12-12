@@ -39,7 +39,7 @@ export default function Connect() {
       <main className="pad wide" style={{ paddingTop: 20 }}>
         <div className="cols-conn">
         <h1 className="h1 in g-head" style={{ ["--i" as string]: 0 }}>
-          Check your wallet against your own rules. <span className="dim">Every week, in plain words.</span>
+          What did your wallet do this week? <span className="dim">And did you keep to your own rules?</span>
         </h1>
         <div className="g-form">
         <form className="in formcard" style={{ ["--i" as string]: 1 }} onSubmit={submit}>

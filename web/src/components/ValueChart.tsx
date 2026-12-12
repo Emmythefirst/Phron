@@ -29,7 +29,8 @@ export function ValueChart({ r, exit, today }: { r: Review; exit: number; today?
   const change = vals[shown] - vals[0];
   const showExit = exit > 0 && Math.abs(vals[last] - exit) / Math.max(1, vals[last]) > 0.01;
   const dayName = (k: number) => (idx[k] === all.length - 1 ? "Today" : dateLabel(dayLabelTs(r, idx[k])));
-  const trend = Math.abs(change) < 0.005 ? "Unchanged" : change > 0 ? "Up" : "Down";
+  // a difference in what it is worth, not a gain: money added or taken out is inside it, so no "up" and no green
+  const versus = Math.abs(change) < 0.005 ? "Same as" : `${usd(Math.abs(change))} ${change > 0 ? "more" : "less"} than`;
 
   return (
     <div className="vchart">
@@ -39,7 +40,7 @@ export function ValueChart({ r, exit, today }: { r: Review; exit: number; today?
           <div className="vc-num num">{usd(vals[shown])}</div>
           <div className="vc-delta">
             {hover == null || shown !== 0
-              ? <><b className={change >= 0 ? "up" : "down"}>{trend} {change === 0 ? "" : usd(Math.abs(change))}</b> since {dayName(0)}</>
+              ? <>{versus} on {dayName(0)}, deposits included</>
               : "The start of this range"}
             {hover == null && today && Math.abs(today.usd) >= 0.005 && (
               <span className="vc-today" title="Since yesterday's close, 00:00 UTC"> · Today <b className={today.usd >= 0 ? "up" : "down"}>{today.usd >= 0 ? "+" : MINUS}{usd(Math.abs(today.usd))} ({today.usd >= 0 ? "+" : MINUS}{Math.abs(today.pct).toFixed(1)}%)</b></span>
