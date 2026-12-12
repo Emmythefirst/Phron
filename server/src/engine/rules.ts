@@ -51,6 +51,8 @@ export interface RuleCheck {
   value: number | null;
   limit: number;
   token?: string;
+  /** broken checks only: what the same rule and token read seven days earlier; absent when that day could not tell */
+  weekAgo?: number;
 }
 
 export function evaluateDay(snap: Snapshot, rules: Rules, facts: Record<string, TokenFacts> = {}): RuleCheck[] {

@@ -72,6 +72,18 @@ export interface Look {
   name: string;
   /** the one short figure shown beside the token when its row is opened inside a group */
   detail: string;
+  /** where this figure stood a week ago, or null when that cannot be told */
+  then: string | null;
+}
+
+/** A figure written the same way as in the row's title, so "now" and "a week ago" can be compared by eye. */
+const shown = (k: RuleKey, v: number) => (RULE_LABEL[k].unit === "%" ? pct(v, k === "maxTop10Pct" ? 0 : 1) : fmtRule(k, v));
+
+/** Plain fact, no arrow and no praise: a price move alone can shift the figure. */
+export function weekAgoText(c: RuleCheck): string | null {
+  if (c.value == null || c.weekAgo == null) return null;
+  const then = shown(c.rule, c.weekAgo);
+  return then === shown(c.rule, c.value) ? "It was the same a week ago." : `A week ago it was ${then}.`;
 }
 
 /** The breaches of today's check, in the person's own words and limits. */
@@ -111,7 +123,7 @@ export function needsALook(r: Review): Look[] {
       : c.rule === "minLiquidityUsd" ? usd(v)
       : c.rule === "maxTop10Pct" ? pct(v, 0)
       : pct(v);
-    out.push({ key: `${c.rule}:${c.token ?? ""}`, title, sub, ring, token: c.token, tone: ring === "allocation" ? "bad" : "warn", to, rule: c.rule, variant, limit: c.limit ?? null, name: s, detail });
+    out.push({ key: `${c.rule}:${c.token ?? ""}`, title, sub, ring, token: c.token, tone: ring === "allocation" ? "bad" : "warn", to, rule: c.rule, variant, limit: c.limit ?? null, name: s, detail, then: variant === "no_route" ? null : weekAgoText(c) });
   }
   const order: Record<Ring, number> = { allocation: 0, exitReady: 1, exposure: 2, habits: 3 };
   return out.sort((a, b) => order[a.ring] - order[b.ring]);

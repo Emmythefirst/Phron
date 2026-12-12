@@ -2,7 +2,7 @@ import { causeSentence } from "../breaks";
 import { headroom } from "../headroom";
 import { RuleBars } from "../components/RuleBars";
 import { Badge, Credit, Disclaimer, Gate, Top } from "../components/ui";
-import { RULE_LABEL, RULE_ORDER, limitText } from "../copy";
+import { RULE_LABEL, RULE_ORDER, limitText, needsALook } from "../copy";
 import { dateLabel, pct } from "../format";
 import { ruleStreaks } from "../metrics";
 import type { Review, RuleKey } from "../types";
@@ -31,6 +31,7 @@ function View({ r, rule }: { r: Review; rule: RuleKey }) {
   const rate = s.checked >= 1 ? (s.kept / s.checked) * 100 : null;
   const room = headroom(r).filter((x) => x.rule === rule).slice(0, 4);
   const breaks = (r.breaks ?? []).filter((b) => b.rule === rule).slice(0, 8);
+  const over = needsALook(r).filter((l) => l.rule === rule);
   return (
     <>
       <Top back={{ to: "/rules", label: "Rules" }} />
@@ -46,6 +47,19 @@ function View({ r, rule }: { r: Review; rule: RuleKey }) {
           <RuleBars r={r} rule={rule} />
           {(rule === "maxTop10Pct" || rule === "maxExitCostPct") && <p className="cap" style={{ margin: "12px 0 0" }}>Holder and exit data are only known for days Phron saved a check, so earlier days stay empty.</p>}
         </section>
+        {over.length > 0 && (
+          <section style={{ marginTop: 24 }}>
+            <h2 className="sec" style={{ marginBottom: 8 }}>Outside your limit today</h2>
+            <div className="panel">
+              {over.map((l) => (
+                <div key={l.key} className="row" style={{ minHeight: 56 }}>
+                  <div className="grow1"><div className="rt">{l.title}</div><div className="rs">{l.then ? `${l.sub}. ${l.then}` : l.sub}</div></div>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
         {room.length > 0 && (
           <section style={{ marginTop: 24 }}>
             <h2 className="sec" style={{ marginBottom: 8 }}>Room left today</h2>

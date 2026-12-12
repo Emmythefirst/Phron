@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { observations, ruleHistories, ruleTransitionEvents, suggestSingleTokenLimits, dayStatus } from "./insights.ts";
+import { observations, ruleHistories, ruleTransitionEvents, suggestSingleTokenLimits, dayStatus, withWeekAgo } from "./insights.ts";
 import { PRESETS, RuleCheck } from "./rules.ts";
 import { checkNumbers } from "./numberCheck.ts";
 
@@ -12,6 +12,22 @@ describe("insights", () => {
     expect(dayStatus([chk("maxSingleTokenPct", "ok"), chk("maxSingleTokenPct", "breach")], "maxSingleTokenPct")).toBe("breach");
     expect(dayStatus([chk("maxSingleTokenPct", "unknown")], "maxSingleTokenPct")).toBe("unknown");
     expect(dayStatus([], "maxSingleTokenPct")).toBe("unknown");
+  });
+
+  it("gives a broken check its own token's figure from a week earlier", () => {
+    const today = [chk("maxSingleTokenPct", "breach", 98, "A"), chk("maxSingleTokenPct", "breach", 40, "B")];
+    const then = [chk("maxSingleTokenPct", "breach", 30, "B"), chk("maxSingleTokenPct", "ok", 14, "A")];
+    expect(withWeekAgo(today, then).map((c) => c.weekAgo)).toEqual([14, 30]);
+  });
+
+  it("says nothing about a week ago when it cannot tell", () => {
+    const none = (today: RuleCheck, then: RuleCheck[]) => expect(withWeekAgo([today], then)[0].weekAgo).toBeUndefined();
+    none(chk("maxSingleTokenPct", "breach", 98), []); // not held then
+    none(chk("maxTop10Pct", "breach", 97), [chk("maxTop10Pct", "unknown", null)]); // no saved data for that day
+    none(chk("maxSingleTokenPct", "ok", 10), [chk("maxSingleTokenPct", "ok", 9)]); // only broken rules
+    none(chk("minTokenAgeDays", "breach", 3), [chk("minTokenAgeDays", "breach", 1)]); // age only counts up
+    none(chk("maxExitCostPct", "breach", 100), [chk("maxExitCostPct", "ok", 2)]); // no route today
+    none(chk("maxExitCostPct", "breach", 9), [chk("maxExitCostPct", "breach", 100)]); // no route then
   });
 
   it("turns daily statuses into broken / back-within events", () => {

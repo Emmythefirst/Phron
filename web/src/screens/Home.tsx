@@ -145,7 +145,7 @@ function View({ r }: { r: Review }) {
             <div className="panel">
               {groups.map((g) => g.items.length === 1 ? (
                 <a key={g.key} className="row" href={`#${g.to}`} style={{ minHeight: 56 }}>
-                  <div className="grow1"><div className="rt">{g.title}</div><div className="rs">{g.sub}</div>{why(g.items[0].rule, g.items[0].token) && <div className="rs why">{why(g.items[0].rule, g.items[0].token)}</div>}</div>
+                  <div className="grow1"><div className="rt">{g.title}</div><div className="rs">{g.items[0].then ? `${g.sub}. ${g.items[0].then}` : g.sub}</div>{why(g.items[0].rule, g.items[0].token) && <div className="rs why">{why(g.items[0].rule, g.items[0].token)}</div>}</div>
                   <Badge tone={g.tone}>{RING_NAME[g.ring]}</Badge>
                   <Chevron />
                 </a>
@@ -158,7 +158,7 @@ function View({ r }: { r: Review }) {
                   </summary>
                   <div className="lookkids">
                     {g.items.map((i) => (
-                      <a key={i.key} className="row" href={`#${i.to}`}><span className="grow1"><span className="rt">{i.name}</span>{why(i.rule, i.token) && <span className="rs why" style={{ display: "block" }}>{why(i.rule, i.token)}</span>}</span><span className="rs num">{i.detail}</span><Chevron /></a>
+                      <a key={i.key} className="row" href={`#${i.to}`}><span className="grow1"><span className="rt">{i.name}</span>{i.then && <span className="rs" style={{ display: "block" }}>{i.then}</span>}{why(i.rule, i.token) && <span className="rs why" style={{ display: "block" }}>{why(i.rule, i.token)}</span>}</span><span className="rs num">{i.detail}</span><Chevron /></a>
                     ))}
                   </div>
                 </details>

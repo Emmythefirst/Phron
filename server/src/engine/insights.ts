@@ -10,6 +10,27 @@ export function dayStatus(checks: RuleCheck[], rule: keyof Rules): DayStatus {
   return "unknown";
 }
 
+/**
+ * Rules that describe where the wallet stands, so two days can be compared. A token's age only counts up, and
+ * the single-trade and pump rules describe one day's event, so for those "a week ago" says nothing.
+ */
+const COMPARABLE = new Set<keyof Rules>([
+  "maxSingleTokenPct", "minUsdcPct", "maxTop10Pct", "maxExitCostPct", "maxSwapsPerWeek",
+  "maxTokenCount", "maxLongTailPct", "minSolReserve", "minLiquidityUsd", "maxAuthorityPct",
+]);
+/** the rules engine records "no route to sell" as a 100% exit cost: not a real figure to show anyone */
+const noRoute = (c: RuleCheck) => c.rule === "maxExitCostPct" && c.value === 100;
+
+/** Adds `weekAgo` to today's broken checks, matched by rule and token. Missing or unknown stays absent, never guessed. */
+export function withWeekAgo(today: RuleCheck[], then: RuleCheck[]): RuleCheck[] {
+  return today.map((c) => {
+    if (c.status !== "breach" || !COMPARABLE.has(c.rule) || noRoute(c)) return c;
+    const old = then.find((x) => x.rule === c.rule && x.token === c.token);
+    if (old?.value == null || noRoute(old)) return c;
+    return { ...c, weekAgo: old.value };
+  });
+}
+
 export interface RuleHistory {
   rule: keyof Rules;
   /** oldest first; last entry is today */

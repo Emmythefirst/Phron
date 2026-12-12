@@ -49,6 +49,8 @@ export interface RuleCheck {
   status: DayStatus;
   value?: number;
   limit?: number | null;
+  /** broken checks only: the same rule and token seven days earlier */
+  weekAgo?: number;
 }
 
 export interface Observation {

@@ -3,7 +3,7 @@ import { splitWeekPnl } from "./engine/pnl.ts";
 import { PRESETS, Rules, RuleCheck, TokenFacts, evaluateDay, summariseRings } from "./engine/rules.ts";
 import {
   Observation, RuleHistory, TimelineEvent, LimitSuggestion,
-  observations, ruleHistories, ruleTransitionEvents, suggestSingleTokenLimits,
+  observations, ruleHistories, ruleTransitionEvents, suggestSingleTokenLimits, withWeekAgo,
 } from "./engine/insights.ts";
 import { Flow, Holding, Snapshot, Swap, kindOf, normMint } from "./engine/types.ts";
 import { evaluateHabits } from "./engine/rules.ts";
@@ -429,7 +429,8 @@ export async function buildReview(address: string, opts: ReviewOptions = {}): Pr
       unpriced: bal.holdings.filter((h) => h.balance > 0 && h.priceUsd == null).map((h) => ({ token: h.token, symbol: h.symbol ?? null, balance: h.balance, imageUrl: images.get(h.token) ?? null })),
     },
     rings: summariseRings(last7),
-    today,
+    // the last entry is now and entry k describes the day before its midnight, so seven days ago is 7 from the end
+    today: withWeekAgo(today, daily[daily.length - 8] ?? []),
     observations: obs,
     weeks,
     ruleHistories: histories,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { groupLooks, needsALook, staleSummary } from "./copy";
+import { groupLooks, needsALook, staleSummary, weekAgoText } from "./copy";
 import type { Review } from "./types";
 
 const hold = (token: string, symbol: string, paperUsd: number, noRoute: boolean) => ({
@@ -39,6 +39,18 @@ describe("groupLooks", () => {
   });
   it("loses no issue: every breach is still reachable", () => {
     expect(groups.reduce((n, g) => n + g.items.length, 0)).toBe(6);
+  });
+});
+
+describe("weekAgoText", () => {
+  const c = (rule: string, value: number, weekAgo?: number) => ({ rule, ring: "allocation", status: "breach", value, weekAgo, limit: 20 }) as unknown as Parameters<typeof weekAgoText>[0];
+  it("writes the older figure in the rule's own unit", () => {
+    expect(weekAgoText(c("maxSingleTokenPct", 98.6, 99.4))).toBe("A week ago it was 99.4%.");
+    expect(weekAgoText(c("maxSwapsPerWeek", 12, 3))).toBe("A week ago it was 3 swaps.");
+  });
+  it("says so when the figure has not visibly moved, and nothing when it is unknown", () => {
+    expect(weekAgoText(c("maxSingleTokenPct", 98.61, 98.59))).toBe("It was the same a week ago.");
+    expect(weekAgoText(c("maxSingleTokenPct", 98.6))).toBeNull();
   });
 });
 
