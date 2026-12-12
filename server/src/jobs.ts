@@ -4,6 +4,7 @@ import { getRules, getVersions } from "./store.ts";
 import { loadPersistedChecks, saveDay, saveReport, trackedWallets } from "./persist.ts";
 import { factsForLastWeek, narrate } from "./narration.ts";
 import { alertEmail, queueAndSend, weeklyEmail } from "./email.ts";
+import { weeklySummary } from "./weekly.ts";
 import { PRESETS } from "./engine/rules.ts";
 
 const APP_URL = () => process.env.APP_URL ?? "http://localhost:5173";
@@ -70,7 +71,7 @@ export async function runWeekly(log = console.log) {
       const n = await narrate(facts);
       await saveReport(w.address, facts.week.start, facts, n.text, n.source);
       if (w.email && w.email_weekly) {
-        const m = weeklyEmail(n.text, APP_URL(), w.address);
+        const m = weeklyEmail(weeklySummary(r), APP_URL(), w.address);
         const status = await queueAndSend({ wallet: w.address, kind: "weekly", day: today, to: w.email, ...m });
         log(`weekly ${w.address.slice(0, 6)}… ${n.source} email=${status}`);
       } else log(`weekly ${w.address.slice(0, 6)}… ${n.source} (no email)`);

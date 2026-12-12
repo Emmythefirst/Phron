@@ -106,7 +106,7 @@ export default function You() {
               <h2 className="sec" style={{ marginBottom: 8 }}>Alerts</h2>
               <div className="panel">
                 <a className="row" href="#/email" style={{ minHeight: 64 }}>
-                  <div className="grow1"><div className="rt">Email and alerts</div><div className="rs">The weekly review, and at most one rule-break alert a day</div></div>
+                  <div className="grow1"><div className="rt">Email and alerts</div><div className="rs">The weekly review, and rule-break alerts if you turn them on</div></div>
                   <span className="sub chev">›</span>
                 </a>
               </div>

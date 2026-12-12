@@ -5,7 +5,7 @@ CREATE TABLE IF NOT EXISTS wallets (
   last_seen   TIMESTAMPTZ NOT NULL DEFAULT now(),
   email       TEXT,
   email_weekly BOOLEAN NOT NULL DEFAULT TRUE,
-  email_alerts BOOLEAN NOT NULL DEFAULT TRUE
+  email_alerts BOOLEAN NOT NULL DEFAULT FALSE
 );
 
 CREATE TABLE IF NOT EXISTS rules (
@@ -99,3 +99,8 @@ CREATE TABLE IF NOT EXISTS rule_commits (
   committed_at TIMESTAMPTZ NOT NULL,
   PRIMARY KEY (wallet, signature)
 );
+
+-- alerts are opt-in. Databases made before that had them on by default: fix the default, and switch off for anyone
+-- who never gave an email (they never chose it; nothing could have been sent)
+ALTER TABLE wallets ALTER COLUMN email_alerts SET DEFAULT FALSE;
+UPDATE wallets SET email_alerts = FALSE WHERE email IS NULL AND email_alerts;

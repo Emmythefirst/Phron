@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
-import { Badge, Credit, Disclaimer, Logo, Top } from "../components/ui";
+import { Badge, Credit, Disclaimer, Logo, Skeleton, Top } from "../components/ui";
 import { useStore } from "../store";
-import { ago, usd } from "../format";
+import { ago } from "../format";
 import { Gate } from "../components/ui";
-import type { Review } from "../types";
+import type { Review, WeeklySummary } from "../types";
 
 export default function EmailScreen() {
   return <Gate>{(r) => <View r={r} />}</Gate>;
@@ -17,7 +17,8 @@ function View({ r }: { r: Review }) {
   const [email, setEmail] = useState("");
   const [saved, setSaved] = useState<string | null>(null);
   const [weekly, setWeekly] = useState(true);
-  const [alerts, setAlerts] = useState(true);
+  const [alerts, setAlerts] = useState(false); // opt-in
+  const [preview, setPreview] = useState<WeeklySummary | "loading" | null>("loading");
   const [busy, setBusy] = useState<"" | "save" | "test">("");
   const [err, setErr] = useState<string | null>(null);
 
@@ -27,6 +28,14 @@ function View({ r }: { r: Review }) {
       .then((s) => { setSaved(s.email); setEmail(s.email ?? ""); setWeekly(s.weekly); setAlerts(s.alerts); })
       .catch(() => {});
   }, [isOwner, session, address]);
+
+  // the preview is asked from the server, which writes the real email with the same function
+  useEffect(() => {
+    if (!address) return;
+    let live = true;
+    api.weeklyEmail(address).then((w) => live && setPreview(w)).catch(() => live && setPreview(null));
+    return () => { live = false; };
+  }, [address, r.generatedAt]);
 
   const run = async (kind: "save" | "test", fn: (token: string) => Promise<void>) => {
     setBusy(kind); setErr(null);
@@ -46,13 +55,11 @@ function View({ r }: { r: Review }) {
     const res = await api.sendTestEmail(address!, t);
     say(res.status === "sent" ? `Sample email sent to ${saved}.` : res.status === "dry_run" ? "Email is in test mode: stored, not sent." : "The email could not be sent. Try again.");
   });
-  const bad = r.today.filter((c) => c.status === "breach").length;
-
   return (
     <>
       <Top back={{ to: "/you", label: "You" }} />
       <main className="pad wide" style={{ paddingTop: 4 }}>
-        <h1 className="h1">Email and alerts. <span className="dim">One review a week. One alert a day at most.</span></h1>
+        <h1 className="h1">Email and alerts. <span className="dim">One review a week. Alerts only if you ask.</span></h1>
 
         <div className="cols cols-mail">
         <div className="col-l-mail">
@@ -62,7 +69,7 @@ function View({ r }: { r: Review }) {
             <button className={weekly ? "sw on" : "sw"} role="switch" aria-checked={weekly} aria-label="Weekly review" onClick={() => { setWeekly(!weekly); if (saved) save(!weekly, alerts); }} />
           </div>
           <div className="row" style={{ minHeight: 62 }}>
-            <div className="grow1"><div className="rt">Rule-break alerts</div><div className="rs">At most one a day</div></div>
+            <div className="grow1"><div className="rt">Rule-break alerts</div><div className="rs">Off unless you turn it on. At most one a day.</div></div>
             <button className={alerts ? "sw on" : "sw"} role="switch" aria-checked={alerts} aria-label="Rule-break alerts" onClick={() => { setAlerts(!alerts); if (saved) save(weekly, !alerts); }} />
           </div>
         </div>
@@ -82,10 +89,23 @@ function View({ r }: { r: Review }) {
         <div className="cap" style={{ margin: "0 0 8px" }}>What the weekly email looks like</div>
         <section className="card" style={{ padding: 16 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, fontWeight: 600, color: "var(--ink)" }}><Logo size={18} />Phron</div>
-          <div className="h2" style={{ marginTop: 12, fontSize: 20, lineHeight: "24px" }}>{r.rings.kept} of {r.rings.total - Object.values(r.rings.rings).reduce((n, x) => n + x.unknownDays, 0)} rule-days kept <span className="dim">this week.</span></div>
-          <p style={{ margin: "8px 0 0", fontSize: 14, lineHeight: "20px", color: "var(--ink2)" }}>
-            Your wallet is worth {usd(r.now.totalUsd)}. {bad > 0 ? `${bad} ${bad === 1 ? "check is" : "checks are"} over your limits today.` : "Everything is within your limits today."}
-          </p>
+          {preview === "loading" ? (<><Skeleton h={20} w="80%" mt={14} /><Skeleton h={14} mt={12} /><Skeleton h={14} w="70%" mt={8} /></>) : preview == null ? (
+            <p className="cap" style={{ margin: "12px 0 0" }}>The preview is not available right now.</p>
+          ) : (
+            <>
+              <div className="h2" style={{ marginTop: 12, fontSize: 20, lineHeight: "24px" }}>{preview.headline}</div>
+              {preview.started.length > 0 && (
+                <>
+                  <div className="rt" style={{ marginTop: 12 }}>What started this week</div>
+                  <ul style={{ margin: "4px 0 0", paddingLeft: 18, fontSize: 14, lineHeight: "20px", color: "var(--ink2)" }}>
+                    {preview.started.map((l, i) => <li key={i}>{l}</li>)}
+                  </ul>
+                  {preview.more > 0 && <p className="cap" style={{ margin: "4px 0 0" }}>And {preview.more} more.</p>}
+                </>
+              )}
+              <p style={{ margin: "12px 0 0", fontSize: 14, lineHeight: "20px", color: "var(--ink2)" }}>{preview.worth}</p>
+            </>
+          )}
           <div style={{ marginTop: 14, paddingTop: 12, borderTop: "1px solid var(--line)", fontSize: 13, fontWeight: 500, color: "var(--blue)" }}>Open the full review</div>
         </section>
         <button className="btn btn-secondary" style={{ marginTop: 16 }} disabled={busy !== "" || !saved} onClick={test}>

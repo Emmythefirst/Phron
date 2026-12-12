@@ -43,3 +43,37 @@ export function breaksInWeek(r: Review, weekIdx: number): Break[] {
   const latest = weekIdx === r.weeks.length - 1;
   return (r.breaks ?? []).filter((b) => b.cause !== "before" && b.cause != null && b.ts >= w.startTs && (latest || b.ts < w.endTs));
 }
+
+/** Rule names as a sentence needs them. */
+const CAUSE_WORDS: Record<string, string> = {
+  price: "from price moves",
+  trade: "from your trades",
+  transfer: "from transfers",
+  mixed: "from trades and transfers together",
+  rule: "after you tightened it",
+};
+
+/**
+ * The rule that keeps breaking: it started a run of broken days on at least two separate days in this history.
+ * A cause is named only when more than half of those days share it.
+ */
+export function recurringBreak(r: Review): { rule: RuleKey; times: number; how: string | null } | null {
+  const byRule = new Map<RuleKey, Map<number, string>>();
+  for (const b of r.breaks ?? []) {
+    if (b.cause == null || b.cause === "before") continue;
+    const days = byRule.get(b.rule) ?? new Map<number, string>();
+    days.set(b.ts, b.cause); // several tokens breaking on one day count once
+    byRule.set(b.rule, days);
+  }
+  let best: { rule: RuleKey; days: Map<number, string> } | null = null;
+  for (const [rule, days] of byRule) {
+    if (days.size >= 2 && (!best || days.size > best.days.size)) best = { rule, days };
+  }
+  if (!best) return null;
+  const counts = new Map<string, number>();
+  for (const c of best.days.values()) counts.set(c, (counts.get(c) ?? 0) + 1);
+  const [cause, n] = [...counts].sort((a, b) => b[1] - a[1])[0];
+  const words = n * 2 > best.days.size ? CAUSE_WORDS[cause] : null;
+  const how = words == null ? null : HABITS.has(best.rule) && cause === "trade" ? "from your trading" : words;
+  return { rule: best.rule, times: best.days.size, how: how && (n === best.days.size ? `every time ${how}` : `usually ${how}`) };
+}

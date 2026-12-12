@@ -181,6 +181,14 @@ export interface RulesState {
   pending?: { from: string; rules: Rules } | null;
 }
 
+/** The words of the weekly email, as the server would send them. */
+export interface WeeklySummary {
+  headline: string;
+  started: string[];
+  more: number;
+  worth: string;
+}
+
 /** The last time the person wrote their rules' fingerprint to Solana. */
 export interface Commit {
   signature: string;

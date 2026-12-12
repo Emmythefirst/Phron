@@ -1,4 +1,4 @@
-import type { Attribution, Commit, Narration, Review, RulesState, Rules, Scenario, SwapPreview } from "./types";
+import type { Attribution, Commit, Narration, Review, RulesState, Rules, Scenario, SwapPreview, WeeklySummary } from "./types";
 
 export class ApiError extends Error {
   constructor(message: string, public status: number, public body?: any) {
@@ -40,6 +40,7 @@ export const api = {
   nonce: (address: string) => http<{ nonce: string; message: string }>("POST", "/api/auth/nonce", { address }),
   verify: (address: string, nonce: string, signature: string) =>
     http<{ token: string; address: string }>("POST", "/api/auth/verify", { address, nonce, signature }),
+  weeklyEmail: (address: string) => http<WeeklySummary>("GET", `/api/weekly-email/${address}`),
   commit: (address: string) => http<{ commit: Commit | null }>("GET", `/api/rules/${address}/commit`),
   buildCommit: (address: string, token: string) => http<{ transaction: string; hash: string }>("POST", `/api/rules/${address}/commit/build`, {}, token),
   recordCommit: (address: string, token: string, signature: string) => http<{ commit?: Commit; pending?: boolean }>("POST", `/api/rules/${address}/commit`, { signature }, token),

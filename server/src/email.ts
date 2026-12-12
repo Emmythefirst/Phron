@@ -1,3 +1,4 @@
+import type { WeeklySummary } from "./weekly.ts";
 import { db } from "./db/db.ts";
 import { ATTRIBUTION } from "./attribution.ts";
 import { resilientFetch } from "./data/net.ts";
@@ -7,12 +8,18 @@ export const DISCLAIMER = ATTRIBUTION.disclaimer;
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
-export function weeklyEmail(narration: string, appUrl: string, address: string) {
-  const subject = "Your Phron weekly check-up";
-  const text = `${narration}\n\nOpen your full review: ${appUrl}/?wallet=${address}\n\n${DISCLAIMER}\n${ATTRIBUTION.data.plainText}: ${ATTRIBUTION.data.url}`;
+export function weeklyEmail(w: WeeklySummary, appUrl: string, address: string) {
+  const subject = `Phron: ${w.headline.replace(/\.$/, "")}`;
+  const link = `${appUrl}/?wallet=${address}`;
+  const more = w.more > 0 ? [`And ${w.more} more.`] : [];
+  const started = w.started.length ? ["What started this week:", ...w.started.map((l) => `- ${l}`), ...more, ""] : [];
+  const text = [w.headline, "", ...started, w.worth, "", `Open the full review: ${link}`, "", DISCLAIMER, `${ATTRIBUTION.data.plainText}: ${ATTRIBUTION.data.url}`].join("\n");
+  const list = w.started.length
+    ? `<p style="margin:16px 0 4px;font-weight:600">What started this week</p><ul style="margin:0;padding-left:18px;line-height:1.6">${w.started.map((l) => `<li>${esc(l)}</li>`).join("")}</ul>${more.map((m) => `<p style="margin:4px 0 0">${esc(m)}</p>`).join("")}`
+    : "";
   const html = `<div style="font-family:system-ui,sans-serif;max-width:560px;margin:auto;color:#1c1b19">
-<h2 style="margin:0 0 12px">Your weekly check-up</h2><p style="line-height:1.5">${esc(narration)}</p>
-<p><a href="${esc(appUrl)}/?wallet=${esc(address)}">Open your full review</a></p>
+<h2 style="margin:0 0 12px">${esc(w.headline)}</h2>${list}<p style="line-height:1.5;margin:16px 0">${esc(w.worth)}</p>
+<p><a href="${esc(link)}">Open the full review</a></p>
 <p style="color:#6b6a66;font-size:13px">${esc(DISCLAIMER)} ${esc(ATTRIBUTION.data.prefix)} <a href="${esc(ATTRIBUTION.data.url)}">${esc(ATTRIBUTION.data.label)}</a>.</p></div>`;
   return { subject, text, html };
 }

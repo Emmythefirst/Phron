@@ -54,3 +54,19 @@ describe("break wording", () => {
     expect(breaksInWeek(r, 1).map((x) => x.ts)).toEqual([base + 16 * DAY]);
   });
 });
+
+import { recurringBreak } from "./breaks";
+describe("recurringBreak", () => {
+  const b = (ts: number, cause: any, rule = "maxSingleTokenPct", token = "a") => ({ rule, token, ts, cause }) as unknown as Break;
+  const run = (breaks: Break[]) => recurringBreak({ breaks } as unknown as Review);
+  it("says nothing until a rule has broken on two separate days", () => {
+    expect(run([b(1, "trade")])).toBeNull();
+    expect(run([b(1, "trade", "maxSingleTokenPct", "a"), b(1, "trade", "maxSingleTokenPct", "b")])).toBeNull();
+    expect(run([b(1, "before"), b(2, "trade")])).toBeNull();
+  });
+  it("names the cause only when most of those days share it", () => {
+    expect(run([b(1, "trade"), b(2, "trade")])).toEqual({ rule: "maxSingleTokenPct", times: 2, how: "every time from your trades" });
+    expect(run([b(1, "trade"), b(2, "trade"), b(3, "price")])?.how).toBe("usually from your trades");
+    expect(run([b(1, "trade"), b(2, "price")])?.how).toBeNull();
+  });
+});

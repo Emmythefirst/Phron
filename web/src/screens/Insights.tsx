@@ -6,6 +6,7 @@ import { Sheet } from "../components/Sheet";
 import { useMedia } from "../hooks";
 import { useStore } from "../store";
 import { shareWeek } from "../shareCard";
+import { recurringBreak } from "../breaks";
 import { RULE_LABEL, eventText } from "../copy";
 import { dateLabel, pct, usd, weekday } from "../format";
 import { anchorAndWeakest, dayLabelTs, reflection, ruleRates, weekdayPattern, weeklyTrend, weekEndIndex, windowTally } from "../metrics";
@@ -49,6 +50,7 @@ function View({ r }: { r: Review }) {
   const pat = weekdayPattern(r);
   const rates = ruleRates(r);
   const { anchor, weakest } = anchorAndWeakest(r);
+  const repeat = recurringBreak(r);
   const groups = groupByDay(r.events);
   const shown = more ? groups : groups.slice(0, 4);
   const weeks = [...r.weeks].reverse();
@@ -96,6 +98,14 @@ function View({ r }: { r: Review }) {
                 ))}
               </div>}
             </section>
+
+            {repeat && (
+              <section className="card in insight" style={{ ["--i" as string]: 2 }}>
+                <div className="ilabel">Repeat break</div>
+                <h2 className="ititle">{RULE_LABEL[repeat.rule].name} keeps breaking.</h2>
+                <p className="ibody">It broke on {repeat.times} separate days in this history{repeat.how ? `, ${repeat.how}` : ""}. <a style={{ color: "var(--blue)" }} href={`#/rules/${repeat.rule}`}>See each time</a></p>
+              </section>
+            )}
 
             {(anchor || weakest) && (
               <section className="card in insight" style={{ ["--i" as string]: 3 }}>

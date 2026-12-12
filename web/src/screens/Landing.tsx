@@ -301,7 +301,7 @@ const LEAVES_OUT = [
 const HOW = [
   ["1", "Paste your address", "Phron reads public balances, trades and prices. Reading needs no signature."],
   ["2", "Pick your limits", "Start from Careful, Balanced or Bold, then change any number."],
-  ["3", "Read your review", "Rings each day, a review each week, and one alert a day at most."],
+  ["3", "Read your review", "Rings each day and a review each week. Alerts only if you turn them on."],
 ];
 
 export default function Landing() {
