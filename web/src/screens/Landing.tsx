@@ -46,7 +46,7 @@ function LiveRings({ shown, size, layered }: { shown: number; size: number; laye
     const gap = 7 - t.known;
     return `${RING_NAME[k]} kept ${t.kept} of ${t.known || 7} days${gap ? `, ${gap} without data` : ""}`;
   }).join(". ");
-  const name = `Three rings, one segment per day, Sunday to today, for a public sample wallet. ${label}.`;
+  const name = `Three rings, one segment per day, Sunday to today, for an example public wallet. ${label}.`;
   const segments = (ring: Ring, ri: number) =>
     SNAP.rings[ring].map((s: Day, i: number) => {
       const on = i < shown;
@@ -115,7 +115,7 @@ function HeroScene() {
   return (
     <div className="hstage" ref={scene}>
       <div className="hstage-top">
-        <span className="mono sub">Sample wallet {SNAP.wallet}</span>
+        <span className="mono sub">Example: wallet {SNAP.wallet}</span>
         <button className="btn btn-ghost btn-sm auto" onClick={play}>Replay the week</button>
       </div>
       <div className="hbody">
@@ -309,7 +309,7 @@ function Story() {
         {wide && <div className="stage-wrap" ref={stage}><Stage step={active} /></div>}
       </div>
       <p className="cap" style={{ margin: "24px 0 0" }}>
-        Sample: public wallet {SNAP.wallet}, captured {SNAP.captured}. Balances, trades and holders: <a href={ATTR} target="_blank" rel="noopener noreferrer" className="ul">Powered by CoinGecko API</a>. Swap quotes from Jupiter.
+        Example: public wallet {SNAP.wallet}, captured {SNAP.captured}. Balances, trades and holders: <a href={ATTR} target="_blank" rel="noopener noreferrer" className="ul">Powered by CoinGecko API</a>. Swap quotes from Jupiter.
       </p>
     </section>
   );
@@ -328,8 +328,7 @@ const HOW = [
 ];
 
 export default function Landing() {
-  const { open, sample, address } = useStore();
-  const trySample = () => (sample ? open(sample) : go("/connect"));
+  const { address } = useStore();
   const page = useRef<HTMLDivElement>(null);
   const header = useRef<HTMLElement>(null);
   const cta = useRef<HTMLDivElement>(null);
@@ -348,7 +347,6 @@ export default function Landing() {
             <div className="brand"><Logo />Phron</div>
             <nav aria-label="Page"><a href="#/" onClick={jump("how")}>How it works</a><a href="#/" onClick={jump("limits")}>What it leaves out</a><a href="#/" onClick={jump("faq")}>Questions</a></nav>
             <div className="ln-actions">
-              <button className="btn btn-ghost btn-sm2 auto" onClick={trySample}>Sample wallet</button>
               <button className="btn btn-inv btn-sm2 auto" onClick={primary}>{address ? "Open my check-up" : "Check your wallet"}</button>
             </div>
           </div>
@@ -366,7 +364,6 @@ export default function Landing() {
             <p className="lede in" style={{ ["--i" as string]: 4 }}>Paste a Solana address. Set limits for size, cash and exit cost. Phron checks every day and sends one calm review a week.</p>
             <div className="in actions" style={{ ["--i" as string]: 5 }}>
               <button className="btn btn-primary btn-lg auto" onClick={primary}>{address ? "Open my check-up" : "Check your wallet"}</button>
-              <button className="btn btn-secondary btn-lg auto" onClick={trySample}>Try a sample wallet</button>
             </div>
             <p className="note-line in" style={{ ["--i" as string]: 6 }}>Phron reads public data. You sign only to save rules or to swap.</p>
           </div>
@@ -419,7 +416,6 @@ export default function Landing() {
             <p>See your rings, your review and what each fix would cost. Nothing moves unless you approve it.</p>
             <div className="actions">
               <button className="btn btn-lg auto cta-w" onClick={primary}>{address ? "Open my check-up" : "Check your wallet"}</button>
-              <button className="btn btn-lg auto cta-o" onClick={trySample}>Try a sample wallet</button>
             </div>
           </div>
         </div>

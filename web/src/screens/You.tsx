@@ -7,7 +7,7 @@ import { useStore } from "../store";
 import { useTheme, type ThemePref } from "../hooks";
 
 export default function You() {
-  const { address, isSample, isOwner, wallets, nicks, setNick, open, forget, signOutSession, clearDevice, review, say, startTour, ensureSession, leave } = useStore();
+  const { address, isOwner, wallets, nicks, setNick, open, forget, signOutSession, clearDevice, review, say, startTour, ensureSession, leave } = useStore();
   const theme = useTheme();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
@@ -61,7 +61,6 @@ export default function You() {
                   )}
                   <div className="mono sub" style={{ marginTop: 4, overflowWrap: "anywhere" }}>{address}</div>
                   <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 10 }}>
-                    {isSample && <span className="badge b-mute">Sample wallet</span>}
                     {isOwner ? <span className="badge b-ok">Signed in</span> : <span className="badge b-mute">Read only</span>}
                   </div>
                 </div>

@@ -20,7 +20,7 @@ function count(k: CoreRing) {
 
 /**
  * The three rings held apart and turning, each read in turn as you scroll.
- * Real data from the sample wallet, the same days as the hero.
+ * Real data from the example wallet, the same days as the hero.
  */
 export function RingStack() {
   const section = useRef<HTMLElement>(null);

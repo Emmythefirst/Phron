@@ -4,7 +4,7 @@ import { SOLANA_ADDRESS } from "../format";
 import { useStore } from "../store";
 
 export default function Connect() {
-  const { open, connect, busy, sample, address } = useStore();
+  const { open, connect, busy, address } = useStore();
   const [value, setValue] = useState("");
   const [error, setError] = useState<string | null>(null);
 
@@ -54,9 +54,6 @@ export default function Connect() {
             <button type="button" className="btn btn-secondary" onClick={wallet} disabled={busy}>{busy ? <><span className="spin" />Waiting for your wallet</> : "Connect with a wallet app"}</button>
           </div>
         </form>
-        <div className="in" style={{ ["--i" as string]: 4, marginTop: 12 }}>
-          {sample && <button className="linkbtn rt" style={{ color: "var(--blue)", minHeight: 44 }} onClick={() => open(sample)}>Try a sample wallet</button>}
-        </div>
         </div>
         <div className="g-trust in" style={{ ["--i" as string]: 3 }}>
           {trust.map((x) => (

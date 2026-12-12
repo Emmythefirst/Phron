@@ -27,7 +27,6 @@ async function login(kp: nacl.SignKeyPair) {
 
 // ---- public ----
 ok("health", (await call("GET", "/api/health")).body?.ok === true);
-ok("sample wallet", (await call("GET", "/api/sample")).body?.address === MINE);
 ok("rejects a bad address", (await call("GET", "/api/review/notanaddress")).status === 400);
 const fx = await call("GET", "/api/fx/ngn");
 ok("fx ngn", fx.status === 200 && fx.body.perUsd > 100, `perUsd=${fx.body?.perUsd}`);

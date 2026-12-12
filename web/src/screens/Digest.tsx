@@ -30,7 +30,7 @@ const signed = (n: number) => (Math.abs(n) < 0.005 ? "$0.00" : n < 0 ? `${MINUS}
 const tone = (n: number) => (n > 0.005 ? "var(--ok-ink)" : "var(--ink)");
 
 function View({ r, week }: { r: Review; week?: number }) {
-  const { address, isSample } = useStore();
+  const { address } = useStore();
   const [idx, setIdx] = useState(week != null && Number.isInteger(week) && week >= 0 && week < r.weeks.length ? week : r.weeks.length - 1);
   const [nar, setNar] = useState<Narration | "loading" | null>("loading");
   const w = r.weeks[idx];
@@ -64,7 +64,7 @@ function View({ r, week }: { r: Review; week?: number }) {
       <Top back={{ to: "/insights", label: "Insights" }} />
       <main className="pad" style={{ paddingTop: 4 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-          <Badge tone="mute">{isSample ? "Sample wallet" : "Weekly review"}</Badge>
+          <Badge tone="mute">Weekly review</Badge>
           <label className="cap" htmlFor="wk" style={{ marginLeft: "auto" }}>Week of</label>
           <select id="wk" value={idx} onChange={(e) => setIdx(Number(e.target.value))} style={{ height: 36, border: 0, borderRadius: 8, background: "var(--surface2)", padding: "0 8px", font: "inherit", fontSize: 13, color: "var(--ink)" }}>
             {r.weeks.map((wk, i) => (

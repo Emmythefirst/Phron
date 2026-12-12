@@ -30,7 +30,7 @@ Public wallet addresses are read through the CoinGecko Pro API (balances, trades
 Name: Phron (renamed from Stride on 2026-12-10). Calm, plain copy that speaks to the person: "your rules", "your wallet". Wordmark is a rounded square with a "P". Voice is short sentences, no hype, no emoji. A banned-patterns list lives in CLAUDE.md and applies to every UI session.
 
 ## Evidence on Hand
-- A public sample wallet and a second public test wallet, both wired into the app (sample button on the landing and connect screens).
+- A public wallet whose recorded week is the labelled example on the landing page. There is no sample wallet to open: people check their own.
 - Screenshots in `docs/screenshots/`.
 - A design canvas the owner made (Inter and Geist Mono, ink #111, blue #0070E0), referenced in `progress.md`, which is local only.
 - Absent, and not to be fabricated: testimonials, user counts, pricing, benchmarks, a live deployment, a demo video.

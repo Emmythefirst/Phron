@@ -23,7 +23,6 @@ async function http<T>(method: string, path: string, body?: unknown, token?: str
 }
 
 export const api = {
-  sample: () => http<{ address: string }>("GET", "/api/sample"),
   review: async (address: string, preset?: string) => {
     const r = await http<Review>("GET", `/api/review/${address}${preset ? `?preset=${preset}` : ""}`);
     if (import.meta.env.DEV) { const { applyMode, currentMode } = await import("./dev/worstCase"); return applyMode(r, currentMode()); }

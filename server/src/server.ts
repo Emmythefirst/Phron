@@ -28,7 +28,6 @@ app.use(express.json({ limit: "20kb" }));
 
 const ADDRESS = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/; // base58 public key
 const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,255}\.[^\s@]{2,}$/;
-const SAMPLE = process.env.SAMPLE_WALLET ?? "6RLAFxADqA74R1JKBp4Nc1sJEZuyPLCpTT9JRvpaWAWE";
 
 // ---- tiny per-IP rate limit for the expensive routes ----
 const hits = new Map<string, { n: number; reset: number }>();
@@ -82,7 +81,6 @@ const wrap = (fn: (req: Request, res: Response) => Promise<unknown>) => (req: Re
 
 // ---- public, read-only ----
 app.get("/api/health", (_req, res) => res.json({ ok: true }));
-app.get("/api/sample", (_req, res) => res.json({ address: SAMPLE }));
 app.get("/api/presets", (_req, res) => res.json(PRESETS));
 app.get("/api/currencies", (_req, res) => res.json(CURRENCIES));
 app.get("/api/attribution", (_req, res) => res.json(ATTRIBUTION));

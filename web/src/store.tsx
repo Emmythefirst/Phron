@@ -12,8 +12,6 @@ interface Session { token: string; address: string }
 
 interface Ctx {
   address: string | null;
-  isSample: boolean;
-  sample: string | null;
   load: Load;
   review: Review | null;
   preset: string | null;
@@ -92,7 +90,6 @@ function initialSession(): Session | null {
 
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [address, setAddress] = useState<string | null>(initialAddress);
-  const [sample, setSample] = useState<string | null>(null);
   const [load, setLoad] = useState<Load>({ status: "idle" });
   const [preset, setPreset] = useState<string | null>(null);
   const [session, setSession] = useState<Session | null>(initialSession);
@@ -132,7 +129,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     LS.del(cacheKey(a, null));
   }, []);
 
-  useEffect(() => { api.sample().then((s) => setSample(s.address)).catch(() => {}); }, []);
 
   // Land on Home when an address arrives from the URL (e.g. the link in an email).
   useEffect(() => {
@@ -209,8 +205,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<Ctx>(() => ({
     address,
-    isSample: !!address && address === sample,
-    sample,
     load,
     review: load.status === "ready" ? load.data : null,
     preset,
@@ -228,7 +222,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     signOutSession,
     wallets, nicks, setNick, forget, clearDevice,
     tourOpen, startTour: () => setTourOpen(true), endTour: () => setTourOpen(false),
-  }), [tourOpen, address, sample, load, preset, session, busy, toast, say, open, connect, leave, ensureSession, signOutSession, wallets, nicks, setNick, forget, clearDevice]);
+  }), [tourOpen, address, load, preset, session, busy, toast, say, open, connect, leave, ensureSession, signOutSession, wallets, nicks, setNick, forget, clearDevice]);
 
   return <StoreCtx.Provider value={value}>{children}</StoreCtx.Provider>;
 }
