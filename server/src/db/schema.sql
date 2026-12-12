@@ -81,3 +81,21 @@ CREATE TABLE IF NOT EXISTS auth_nonces (
   message    TEXT NOT NULL,
   expires_at TIMESTAMPTZ NOT NULL
 );
+
+-- rules carry the UTC day they came into force, so a past day is always scored by the set that applied then
+CREATE TABLE IF NOT EXISTS rules_history (
+  wallet         TEXT NOT NULL REFERENCES wallets(address) ON DELETE CASCADE,
+  effective_from DATE NOT NULL,
+  params         JSONB NOT NULL,
+  created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (wallet, effective_from)
+);
+
+-- a rulebook the person wrote to Solana themselves: the hash of their rules in a memo, signed by their wallet
+CREATE TABLE IF NOT EXISTS rule_commits (
+  wallet       TEXT NOT NULL REFERENCES wallets(address) ON DELETE CASCADE,
+  signature    TEXT NOT NULL,
+  rules_hash   TEXT NOT NULL,
+  committed_at TIMESTAMPTZ NOT NULL,
+  PRIMARY KEY (wallet, signature)
+);

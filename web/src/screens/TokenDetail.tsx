@@ -3,6 +3,7 @@ import { Badge, Credit, Disclaimer, Gate, Token, Top } from "../components/ui";
 import { TokenChart } from "../components/TokenChart";
 import { exitFor, holdingOf } from "../copy";
 import { pct, usd } from "../format";
+import { headroom } from "../headroom";
 import type { Holding, Review } from "../types";
 
 export default function TokenDetail({ mint }: { mint: string }) {
@@ -126,6 +127,7 @@ function View({ r, mint }: { r: Review; mint: string }) {
           {checks(r, h).length === 0 && <div className="row"><span className="rs">No rules apply to this holding.</span></div>}
         </div>
         <p className="cap" style={{ margin: "8px 0 0" }}>These are observed facts checked against your own limits, not a safety rating.</p>
+        {headroom(r).filter((x) => x.token === mint && x.rule === "maxSingleTokenPct").map((x) => <p key={x.key} className="cap" style={{ margin: "4px 0 0", color: "var(--ink2)" }}>{x.detail}</p>)}
 
         {h.kind === "other" && (
           <button className="btn btn-primary" style={{ marginTop: 20 }} onClick={() => go(`/options/${h.token}`)}>See options for {h.symbol ?? "this token"}</button>

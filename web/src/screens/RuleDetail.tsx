@@ -1,7 +1,9 @@
+import { causeSentence } from "../breaks";
+import { headroom } from "../headroom";
 import { RuleBars } from "../components/RuleBars";
-import { Credit, Disclaimer, Gate, Top } from "../components/ui";
+import { Badge, Credit, Disclaimer, Gate, Top } from "../components/ui";
 import { RULE_LABEL, RULE_ORDER, limitText } from "../copy";
-import { pct } from "../format";
+import { dateLabel, pct } from "../format";
 import { ruleStreaks } from "../metrics";
 import type { Review, RuleKey } from "../types";
 
@@ -27,6 +29,8 @@ function View({ r, rule }: { r: Review; rule: RuleKey }) {
   const today = days[days.length - 1] ?? "unknown";
   const lim = limitText(rule, limit).toLowerCase();
   const rate = s.checked >= 1 ? (s.kept / s.checked) * 100 : null;
+  const room = headroom(r).filter((x) => x.rule === rule).slice(0, 4);
+  const breaks = (r.breaks ?? []).filter((b) => b.rule === rule).slice(0, 8);
   return (
     <>
       <Top back={{ to: "/rules", label: "Rules" }} />
@@ -42,6 +46,37 @@ function View({ r, rule }: { r: Review; rule: RuleKey }) {
           <RuleBars r={r} rule={rule} />
           {(rule === "maxTop10Pct" || rule === "maxExitCostPct") && <p className="cap" style={{ margin: "12px 0 0" }}>Holder and exit data are only known for days Phron saved a check, so earlier days stay empty.</p>}
         </section>
+        {room.length > 0 && (
+          <section style={{ marginTop: 24 }}>
+            <h2 className="sec" style={{ marginBottom: 8 }}>Room left today</h2>
+            <div className="panel">
+              {room.map((x) => (
+                <div key={x.key} className="row" style={{ minHeight: 56 }}>
+                  <div className="grow1"><div className="rt">{x.title}</div><div className="rs">{x.detail}</div></div>
+                  {x.near && <Badge tone="warn">Close</Badge>}
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {breaks.length > 0 && (
+          <section style={{ marginTop: 24 }}>
+            <h2 className="sec" style={{ marginBottom: 8 }}>How it broke</h2>
+            <div className="panel">
+              {breaks.map((b) => (
+                <div key={`${b.token ?? ""}:${b.ts}`} className="row" style={{ minHeight: 60 }}>
+                  <div className="grow1">
+                    <div className="rt">{b.cause === "before" ? "Before this history" : dateLabel(b.ts)}{b.symbol ? `, ${b.symbol}` : ""}</div>
+                    <div className="rs">{causeSentence(b)}{b.txs[0] && <> <a style={{ color: "var(--blue)" }} href={`https://solscan.io/tx/${b.txs[0]}`} target="_blank" rel="noopener noreferrer">Transaction</a></>}</div>
+                  </div>
+                  <span className="rs">{b.open ? "Still broken" : `Until ${dateLabel(b.untilTs)}`}</span>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
         <a className="btn btn-secondary auto" style={{ marginTop: 16 }} href="#/rules">Change this limit</a>
         <Credit show={["data"]} note="Prices, balances and holder data." />
         <Disclaimer />

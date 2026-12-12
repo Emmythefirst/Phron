@@ -5,8 +5,10 @@ import {
   Observation, RuleHistory, TimelineEvent, LimitSuggestion,
   observations, ruleHistories, ruleTransitionEvents, suggestSingleTokenLimits,
 } from "./engine/insights.ts";
-import { Flow, Holding, Snapshot, Swap, kindOf } from "./engine/types.ts";
+import { Flow, Holding, Snapshot, Swap, kindOf, normMint } from "./engine/types.ts";
 import { evaluateHabits } from "./engine/rules.ts";
+import { Cause, Move, breakRuns, causeOfBreak } from "./engine/cause.ts";
+import { MIN_RULES, RuleVersion, factsFromSaved, rulesOn } from "./engine/ruleDates.ts";
 import { collapseSwaps, fetchBalances, fetchTrades, fetchTransfers, Transfer } from "./data/wallet.ts";
 import { DailyCloses, STALE_AFTER_DAYS, dailyCloses, dayStart, lastClose, priceAtMidnight, priceAtTs, solHistory, solSparkline, sparkline, staleDays, priceHistory, PricePoint, changeSinceClose, solChangeSinceClose } from "./data/prices.ts";
 import { tokenImages } from "./data/tokenMeta.ts";
@@ -84,6 +86,10 @@ export interface Review {
   dayTs: number[];
   /** paper value (priced holdings) at each entry of dayTs; the last is live. Exit value is only known for today, so there is no history of it. */
   dayValues: number[];
+  /** each run of broken days with why it began, newest first */
+  breaks: BreakView[];
+  /** dated rules: when they were first saved, and a looser set waiting for tomorrow. null = nothing saved */
+  ruleLock: { since: string | null; pending: RuleVersion | null } | null;
   /** per rule, the day's worst value (highest for "at most" rules, lowest for "at least" rules), null when unknown; aligned with dayTs */
   ruleSeries: Record<string, (number | null)[]>;
   suggestions: LimitSuggestion;
@@ -94,20 +100,41 @@ export interface Review {
   apiCalls: number;
 }
 
+/** One run of broken days and why it began. */
+export interface BreakView {
+  rule: keyof Rules;
+  token?: string;
+  symbol: string | null;
+  /** the day it started and the last day it was broken */
+  ts: number;
+  untilTs: number;
+  open: boolean;
+  /** "before" = already broken when the history starts; null = cannot be told */
+  cause: Cause | "before" | null;
+  /** for a price break: the person also traded this token that day */
+  alsoTraded: boolean;
+  txs: string[];
+}
+
+const RULE_IS_HABIT = new Set<keyof Rules>(["maxSwapsPerWeek", "maxTradeUsd", "maxBuyAfterRisePct"]);
+
 export interface ReviewOptions {
   weeks?: number;
   presetName?: string;
   rules?: Rules;
-  /** previously saved daily rule checks keyed by UTC date (YYYY-MM-DD); they replace reconstructed ones */
+  /** previously saved daily rule checks keyed by UTC date (YYYY-MM-DD); only the facts observed then are reused */
   persisted?: Map<string, RuleCheck[]>;
+  /** the person's dated rules, oldest first; when present each day is scored with the set in force that day */
+  versions?: RuleVersion[];
 }
 
 export async function buildReview(address: string, opts: ReviewOptions = {}): Promise<Review> {
   const nWeeks = opts.weeks ?? 8;
-  const rules = opts.rules ?? PRESETS.balanced;
+  const fallbackRules = opts.rules ?? PRESETS.balanced;
   const presetName = opts.presetName ?? "balanced";
   const callsBefore = stats.calls;
   const now = Math.floor(Date.now() / 1000);
+  const rules = rulesOn(opts.versions, isoDay(now), fallbackRules); // what is in force today
   const lastMid = dayStart(now);
   const nDays = nWeeks * 7;
   const earliest = lastMid - nDays * DAY;
@@ -256,13 +283,28 @@ export async function buildReview(address: string, opts: ReviewOptions = {}): Pr
     const t = p.reduce((a, h) => a + h.balance * h.priceUsd!, 0);
     return t > 0 ? Math.max(0, ...p.filter((h) => kindOf(h.token) === "other").map((h) => ((h.balance * h.priceUsd!) / t) * 100)) : 0;
   };
+  // what each entry was judged with, kept so a break can be replayed the same way
+  const dayRules: Rules[] = [];
+  const dayFacts: Record<string, TokenFacts>[] = [];
+  const snaps: Snapshot[] = [];
   for (let i = nDays - 1; i >= 0; i--) {
     const mid = lastMid - i * DAY;
     const s = snap(mid);
     const f: Record<string, TokenFacts> = {};
     for (const [t, now_] of Object.entries(factsNow)) f[t] = { ageDays: now_.ageDays != null ? now_.ageDays - (now - mid) / DAY : null };
-    const saved = opts.persisted?.get(isoDay(mid));
-    daily.push(saved ?? evaluateDay(s, rules, f));
+    // a check saved that day knows holder share, exit cost and pool size; the verdict is still worked out here
+    const saved = factsFromSaved(opts.persisted?.get(isoDay(mid)) ?? []);
+    for (const [t, v] of Object.entries(saved.facts)) f[t] = { ...f[t], ...v };
+    // a midnight check describes the day that just ended, so it is judged by that day's rules
+    const r = rulesOn(opts.versions, isoDay(mid - DAY), fallbackRules);
+    const checks = evaluateDay(s, r, f);
+    if (saved.authorityShare != null && r.maxAuthorityPct != null) {
+      for (const c of checks) if (c.rule === "maxAuthorityPct") Object.assign(c, { value: saved.authorityShare, status: saved.authorityShare > r.maxAuthorityPct ? "breach" : "ok" });
+    }
+    daily.push(checks);
+    dayRules.push(r);
+    dayFacts.push(f);
+    snaps.push(s);
     dayTs.push(mid);
     maxShare.push(maxLongTailShare(s));
     dayValues.push(totalOf(s));
@@ -270,34 +312,65 @@ export async function buildReview(address: string, opts: ReviewOptions = {}): Pr
   const liveSnap: Snapshot = { ts: now, holdings: bal.holdings.map((h) => ({ ...h })) };
   const today = evaluateDay(liveSnap, rules, factsNow);
   daily.push(today);
+  dayRules.push(rules);
+  dayFacts.push(factsNow);
+  snaps.push(liveSnap);
   dayTs.push(now);
   maxShare.push(maxLongTailShare(liveSnap));
   dayValues.push(totalOf(liveSnap));
 
 
-  // Habit rules come from the swap history, not from balances, so they are added to every day, saved or rebuilt.
-  if (rules.maxSwapsPerWeek != null || rules.maxTradeUsd != null || rules.maxBuyAfterRisePct != null) {
-    // how much a long-tail token had risen over the full day before a swap bought it (daily candles, so "the day before")
-    const riseOf = (s: Swap): number | null => {
-      if (kindOf(s.tokenOut) !== "other") return null;
-      const c = closes.get(s.tokenOut);
-      if (!c) return null;
-      const day = dayStart(s.ts);
-      const p1 = priceAtMidnight(c, day);
-      const p0 = priceAtMidnight(c, day - DAY);
-      return p1 != null && p0 != null && p0 > 0 ? (p1 / p0 - 1) * 100 : null;
+  // Habit rules come from the swap history, not from balances, so they are worked out for every day here.
+  // How much a long-tail token had risen over the full day before a swap bought it (daily candles, so "the day before").
+  const riseOf = (s: Swap): number | null => {
+    if (kindOf(s.tokenOut) !== "other") return null;
+    const c = closes.get(s.tokenOut);
+    if (!c) return null;
+    const day = dayStart(s.ts);
+    const p1 = priceAtMidnight(c, day);
+    const p0 = priceAtMidnight(c, day - DAY);
+    return p1 != null && p0 != null && p0 > 0 ? (p1 / p0 - 1) * 100 : null;
+  };
+  daily.forEach((d, i) => d.push(...evaluateHabits(swaps, dayRules[i], dayTs[i], earliest, riseOf)));
+
+  // Why each run of broken days began: replay that one day doing nothing, with only the swaps, with only the transfers.
+  const last = daily.length - 1;
+  const breaks: BreakView[] = breakRuns(daily).map((b) => {
+    const i = b.start;
+    const from = i > 0 ? dayTs[i - 1] : earliest;
+    const inDay = (ts: number) => ts > from && ts <= dayTs[i];
+    const moves: Move[] = tr.transfers
+      .filter((t) => inDay(t.ts))
+      .map((t) => ({ token: normMint(t.token), delta: signed(t), swap: swapTxs.has(t.tx), tx: t.tx }));
+    let cause: Cause | "before" | null = null;
+    let alsoTraded = false;
+    if (RULE_IS_HABIT.has(b.rule)) cause = "trade";
+    else if (i === 0) cause = "before";
+    else {
+      const found = causeOfBreak({
+        before: snaps[i - 1], after: snaps[i], moves, rules: dayRules[i], facts: dayFacts[i],
+        priceAt: (t) => { const c = closes.get(t); return c ? (i === last ? lastClose(c, now) : priceAtMidnight(c, dayTs[i])) : null; },
+      }, b.rule, b.token);
+      cause = found?.cause ?? null;
+      alsoTraded = found?.alsoTraded ?? false;
+    }
+    const txs = [...new Set(moves.filter((m) => m.tx && (b.token == null || m.token === b.token)).map((m) => m.tx))];
+    // entries before the last describe the day before their midnight, the same labelling the rest of the app uses
+    const label = (k: number) => (k === last ? dayTs[k] : dayTs[k] - DAY);
+    return {
+      rule: b.rule, token: b.token, symbol: b.token ? symbols.get(b.token) ?? null : null,
+      ts: label(i), untilTs: label(b.end), open: b.open, cause, alsoTraded,
+      txs: cause === "price" || cause === "rule" || cause === "before" || cause == null ? [] : txs.slice(0, 3),
     };
-    daily.forEach((d, i) => d.push(...evaluateHabits(swaps, rules, dayTs[i], earliest, riseOf)));
-  }
+  }).sort((a, b) => b.ts - a.ts);
 
   // for "at least" rules the worst value of a day is the lowest one
-  const MIN_RULES = new Set<string>(["minUsdcPct", "minTokenAgeDays", "minSolReserve", "minLiquidityUsd"]);
   const ruleSeries: Record<string, (number | null)[]> = {};
   for (const [k, limit] of Object.entries(rules)) {
     if (limit == null) continue;
     ruleSeries[k] = daily.map((d) => {
       const vs = d.filter((c) => c.rule === k && c.value != null).map((c) => c.value as number);
-      return vs.length ? (MIN_RULES.has(k) ? Math.min(...vs) : Math.max(...vs)) : null;
+      return vs.length ? (MIN_RULES.has(k as keyof Rules) ? Math.min(...vs) : Math.max(...vs)) : null;
     });
   }
 
@@ -360,6 +433,13 @@ export async function buildReview(address: string, opts: ReviewOptions = {}): Pr
     observations: obs,
     weeks,
     ruleHistories: histories,
+    breaks,
+    ruleLock: opts.versions?.length
+      ? {
+          since: opts.versions[0].from > "1970-01-01" ? opts.versions[0].from : null,
+          pending: opts.versions.find((v) => v.from > isoDay(now)) ?? null,
+        }
+      : null,
     dayTs,
     dayValues,
     ruleSeries,

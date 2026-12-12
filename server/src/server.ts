@@ -7,7 +7,8 @@ import { PRESETS, knownRuleDays } from "./engine/rules.ts";
 import { CgError } from "./data/client.ts";
 import { migrate } from "./db/db.ts";
 import { createNonce, requireOwner, verifySignIn } from "./auth.ts";
-import { deleteWallet, getRules, parseRules, setEmail, setRules } from "./store.ts";
+import { deleteWallet, getRules, latestCommit, parseRules, saveCommit, setEmail, setRules } from "./store.ts";
+import { buildCommit, rulesHash, verifyCommit } from "./commit.ts";
 import { listReports, saveDay } from "./persist.ts";
 import { reviewForWallet, runDaily, runWeekly, startScheduler } from "./jobs.ts";
 import { buildReview } from "./review.ts";
@@ -45,19 +46,26 @@ function limit(max: number) {
 const cache = new Map<string, { at: number; v: Review }>();
 const inflight = new Map<string, Promise<Review>>();
 const TTL = 5 * 60 * 1000;
-const dropCache = (address: string) => [...cache.keys()].filter((k) => k.startsWith(address + ":")).forEach((k) => cache.delete(k));
+// counts how often a wallet's cache was dropped, so a review that was already running when the rules changed is not kept
+const dropped = new Map<string, number>();
+function dropCache(address: string) {
+  dropped.set(address, (dropped.get(address) ?? 0) + 1);
+  for (const m of [cache, inflight] as Map<string, unknown>[]) for (const k of [...m.keys()]) if (k.startsWith(address + ":")) m.delete(k);
+}
 
 async function getReview(address: string, preset?: string): Promise<Review> {
   const key = `${address}:${preset ?? "stored"}`;
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < TTL) return hit.v;
+  const before = dropped.get(address) ?? 0;
   let p = inflight.get(key);
   if (!p) {
-    p = (preset ? buildReview(address, { rules: PRESETS[preset as keyof typeof PRESETS], presetName: preset }) : reviewForWallet(address)).finally(() => inflight.delete(key));
+    p = (preset ? buildReview(address, { rules: PRESETS[preset as keyof typeof PRESETS], presetName: preset }) : reviewForWallet(address))
+      .finally(() => { if (inflight.get(key) === p) inflight.delete(key); });
     inflight.set(key, p);
   }
   const v = await p;
-  cache.set(key, { at: Date.now(), v });
+  if ((dropped.get(address) ?? 0) === before) cache.set(key, { at: Date.now(), v });
   return v;
 }
 
@@ -116,6 +124,38 @@ app.get("/api/rules/:address", wrap(async (req, res) => {
   res.json(await getRules(a));
 }));
 
+// ---- the rulebook written to Solana by the person's own wallet ----
+const SIGNATURE = /^[1-9A-HJ-NP-Za-km-z]{64,100}$/;
+
+app.get("/api/rules/:address/commit", limit(30), wrap(async (req, res) => {
+  const a = addr(req, res); if (!a) return;
+  const last = await latestCommit(a);
+  if (!last) return res.json({ commit: null });
+  // "current" = the rules saved now are still the ones that were committed
+  res.json({ commit: { ...last, current: last.hash === rulesHash((await getRules(a)).params) } });
+}));
+
+app.post("/api/rules/:address/commit/build", requireOwner, limit(10), wrap(async (req, res) => {
+  const a = String(req.params.address);
+  try {
+    res.json(await buildCommit(a, (await getRules(a)).params));
+  } catch {
+    res.status(502).json({ error: "Could not reach Solana to prepare the transaction. Try again." });
+  }
+}));
+
+app.post("/api/rules/:address/commit", requireOwner, limit(10), wrap(async (req, res) => {
+  const a = String(req.params.address);
+  const signature = String(req.body?.signature ?? "");
+  if (!SIGNATURE.test(signature)) return res.status(400).json({ error: "That is not a transaction signature." });
+  const hash = rulesHash((await getRules(a)).params);
+  const found = await verifyCommit(signature, a, hash).catch(() => "pending" as const);
+  if (found === "pending") return res.status(202).json({ pending: true });
+  if (!found) return res.status(422).json({ error: "That transaction does not carry your current rules." });
+  await saveCommit(a, signature, hash, found.committedAt);
+  res.json({ commit: { signature, hash, committedAt: found.committedAt, current: true } });
+}));
+
 app.get("/api/reports/:address", wrap(async (req, res) => {
   const a = addr(req, res); if (!a) return;
   res.json(await listReports(a));
@@ -163,14 +203,15 @@ app.post("/api/auth/verify", limit(20), wrap(async (req, res) => {
 app.put("/api/rules/:address", requireOwner, wrap(async (req, res) => {
   const a = String(req.params.address);
   const { preset, params } = req.body ?? {};
+  let saved: Awaited<ReturnType<typeof setRules>>;
   if (params !== undefined) {
     const p = parseRules(params);
     if (!p) return res.status(400).json({ error: "Each rule must be off (null) or a number in range." });
-    await setRules(a, "custom", p);
-  } else if (typeof preset === "string" && preset in PRESETS) await setRules(a, preset as keyof typeof PRESETS, PRESETS[preset as keyof typeof PRESETS]);
+    saved = await setRules(a, "custom", p);
+  } else if (typeof preset === "string" && preset in PRESETS) saved = await setRules(a, preset as keyof typeof PRESETS, PRESETS[preset as keyof typeof PRESETS]);
   else return res.status(400).json({ error: "Send a preset name or params." });
   dropCache(a);
-  res.json(await getRules(a));
+  res.json({ ...(await getRules(a)), pending: saved.pending });
 }));
 
 app.post("/api/track/:address", requireOwner, limit(10), wrap(async (req, res) => {

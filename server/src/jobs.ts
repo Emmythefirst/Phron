@@ -1,6 +1,6 @@
 import { db } from "./db/db.ts";
 import { buildReview, isoDay, Review } from "./review.ts";
-import { getRules } from "./store.ts";
+import { getRules, getVersions } from "./store.ts";
 import { loadPersistedChecks, saveDay, saveReport, trackedWallets } from "./persist.ts";
 import { factsForLastWeek, narrate } from "./narration.ts";
 import { alertEmail, queueAndSend, weeklyEmail } from "./email.ts";
@@ -12,7 +12,8 @@ const APP_URL = () => process.env.APP_URL ?? "http://localhost:5173";
 export async function reviewForWallet(address: string): Promise<Review> {
   const stored = await getRules(address);
   const persisted = await loadPersistedChecks(address);
-  return buildReview(address, { rules: stored.params ?? PRESETS.balanced, presetName: stored.preset, persisted });
+  const versions = await getVersions(address);
+  return buildReview(address, { rules: stored.params ?? PRESETS.balanced, presetName: stored.preset, persisted, versions });
 }
 
 /** Rules that went from kept yesterday to broken today (one alert per wallet per day at most). */

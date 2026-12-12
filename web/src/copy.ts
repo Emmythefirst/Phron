@@ -215,3 +215,10 @@ export function staleSummary(r: Review): { n: number; totalUsd: number; rows: { 
     .sort((a, b) => b.usd - a.usd);
   return { n: rows.length, totalUsd: rows.reduce((s, x) => s + x.usd, 0), rows };
 }
+
+/** Does the new limit allow more than the old one? Switching a rule off counts as looser. Mirrors the server. */
+export function isLooser(k: RuleKey, next: number | null, now: number | null): boolean {
+  if (now == null) return false;
+  if (next == null) return true;
+  return isMinRule(k) ? next < now : next > now;
+}

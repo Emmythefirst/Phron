@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { api } from "../api";
 import { Credit, Disclaimer, Gate, Top } from "../components/ui";
-import { CORE_RULES, RULE_CAP, RULE_GROUPS, RULE_INT, RULE_LABEL, RULE_ORDER, limitText, type RuleUnit } from "../copy";
-import { pct } from "../format";
+import { CORE_RULES, RULE_CAP, RULE_GROUPS, RULE_INT, RULE_LABEL, RULE_ORDER, isLooser, limitText, type RuleUnit } from "../copy";
+import { dateLabel, pct } from "../format";
 import { useStore } from "../store";
 import { Sheet } from "../components/Sheet";
+import { CommitCard } from "../components/CommitCard";
 import { decodeRules, encodeRules } from "../ruleShare";
 import { go } from "../router";
 import type { Review, Rules, RuleKey } from "../types";
@@ -26,8 +27,11 @@ const UNIT_LABEL: Record<RuleUnit, string> = { "%": "%", days: "days", swaps: "s
 function View({ r, shared }: { r: Review; shared?: string }) {
   const { address, isOwner, ensureSession, reload, say, previewPreset } = useStore();
   const [presets, setPresets] = useState<Record<string, Rules> | null>(null);
-  const [rules, setRules] = useState<Rules>(r.rules);
-  const [saved, setSaved] = useState<Rules>(r.rules);
+  // the inputs show what you last saved: a looser set that starts tomorrow is shown, with a note about today
+  const pending = r.ruleLock?.pending ?? null;
+  const target = pending?.rules ?? r.rules;
+  const [rules, setRules] = useState<Rules>(target);
+  const [saved, setSaved] = useState<Rules>(target);
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const dirty = !same(rules, saved);
@@ -39,7 +43,11 @@ function View({ r, shared }: { r: Review; shared?: string }) {
   };
 
   useEffect(() => { api.presets().then(setPresets).catch(() => {}); }, []);
-  useEffect(() => { setRules(r.rules); setSaved(r.rules); }, [r.rules]);
+  useEffect(() => { const t = r.ruleLock?.pending?.rules ?? r.rules; setRules(t); setSaved(t); }, [r.rules, r.ruleLock]);
+  const tomorrowDate = (from: string) => dateLabel(Date.parse(`${from}T00:00:00Z`) / 1000);
+  const waiting = pending ? RULE_ORDER.filter((k) => (pending.rules[k] ?? null) !== (r.rules[k] ?? null)) : [];
+  // only a saved rulebook has something to protect, so only then does loosening wait
+  const willWait = isOwner && !!r.ruleLock && dirty && RULE_ORDER.some((k) => isLooser(k, rules[k] ?? null, r.rules[k] ?? null));
 
   const active = useMemo(() => (presets ? Object.keys(presets).find((k) => sameCore(presets[k], rules)) ?? "custom" : r.rulesPreset), [presets, rules, r.rulesPreset]);
 
@@ -75,11 +83,11 @@ function View({ r, shared }: { r: Review; shared?: string }) {
       const s = await ensureSession();
       const extrasOn = RULE_ORDER.some((k) => !CORE_RULES.includes(k) && rules[k] != null);
       const preset = !extrasOn && presets && Object.keys(presets).find((k) => sameCore(presets[k], rules));
-      await api.setRules(address!, s.token, preset ? { preset } : { params: rules });
+      const res = await api.setRules(address!, s.token, preset ? { preset } : { params: rules });
       previewPreset(null);
       setSaved(rules);
       reload();
-      say("Rules saved.");
+      say(res.pending ? "Saved. Looser limits start tomorrow." : "Rules saved.");
     } catch (e) { setErr((e as Error).message); }
     finally { setSaving(false); }
   };
@@ -129,6 +137,15 @@ function View({ r, shared }: { r: Review; shared?: string }) {
           </section>
         )}
 
+        {pending && waiting.length > 0 && (
+          <section className="card sharedbox" aria-live="polite">
+            <div className="rt">Looser limits start tomorrow, {tomorrowDate(pending.from)}</div>
+            <div className="sharedlist">
+              {waiting.map((k) => <div key={k} className="rs">{RULE_LABEL[k].name}: {r.rules[k] == null ? "off" : limitText(k, r.rules[k] as number).toLowerCase()} today, {pending.rules[k] == null ? "off" : limitText(k, pending.rules[k] as number).toLowerCase()} from tomorrow</div>)}
+            </div>
+          </section>
+        )}
+
         {RULE_GROUPS.map((g, gi) => (
           <section key={g.title}>
             <h2 className="sec" style={{ margin: gi === 0 ? "20px 0 8px" : "24px 0 4px" }}>{g.title}</h2>
@@ -158,14 +175,18 @@ function View({ r, shared }: { r: Review; shared?: string }) {
           {saving ? <><span className="spin" />Waiting for your wallet</> : isOwner ? (dirty ? "Save rules" : "Rules saved") : "Sign in to save rules"}
         </button>
         <p className="cap" style={{ margin: "8px 0 0", textAlign: "center" }}>
-          {isOwner ? "Saved rules also drive your weekly email and alerts." : "Saving asks your wallet to sign a message. It costs nothing and cannot move funds."}
+          {isOwner ? (willWait ? "Tighter limits apply now. Looser ones start tomorrow (UTC)." : "Saved rules also drive your weekly email and alerts.") : "Saving asks your wallet to sign a message. It costs nothing and cannot move funds."}
         </p>
+        <p className="cap" style={{ margin: "8px 0 0", textAlign: "center" }}>
+          {r.ruleLock?.since ? `Dated since ${tomorrowDate(r.ruleLock.since)}. A past day keeps the limits it was judged by.` : "Once saved, loosening a limit waits until the next day, so it cannot turn a broken day green."}
+        </p>
+        <CommitCard unsaved={dirty} version={JSON.stringify(saved)} />
         </div>
         </div>
         <Credit show={["data"]} />
         <Disclaimer />
         <Sheet open={library} onClose={() => setLibrary(false)} title="Rule library">
-          <p className="cap" style={{ margin: "0 0 12px" }}>Every rule Phron can count. Add one and it starts counting from the history it already has.</p>
+          <p className="cap" style={{ margin: "0 0 12px" }}>Every rule Phron can count. {r.ruleLock ? "A rule you add counts from the day you save it." : "Add one and it starts counting from the history it already has."}</p>
           <div className="panel">
             {RULE_ORDER.map((k) => {
               const on = (rules[k] ?? null) != null;

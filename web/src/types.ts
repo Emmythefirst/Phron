@@ -116,6 +116,10 @@ export interface Review {
   today: RuleCheck[];
   observations: Observation[];
   weeks: Week[];
+  /** why each run of broken days began (absent on a review cached by an older version) */
+  breaks?: Break[];
+  /** dated rules: when first saved and what starts tomorrow; null when nothing was ever saved */
+  ruleLock?: { since: string | null; pending: { from: string; rules: Rules } | null } | null;
   ruleHistories: { rule: RuleKey; days: DayStatus[]; breachDays: number; evaluatedDays: number }[];
   dayTs: number[];
   /** paper value at each entry of dayTs (the last is live) */
@@ -173,4 +177,30 @@ export interface SwapPreview {
 export interface RulesState {
   preset: string;
   params: Rules;
+  /** a looser set that starts tomorrow (UTC), returned after saving */
+  pending?: { from: string; rules: Rules } | null;
+}
+
+/** The last time the person wrote their rules' fingerprint to Solana. */
+export interface Commit {
+  signature: string;
+  hash: string;
+  committedAt: number;
+  /** true while the saved rules are still the committed ones */
+  current: boolean;
+}
+
+/** Why a run of broken days began. "before" = already over when the history starts. */
+export type Cause = "price" | "trade" | "transfer" | "mixed" | "rule" | "before";
+
+export interface Break {
+  rule: RuleKey;
+  token?: string;
+  symbol: string | null;
+  ts: number;
+  untilTs: number;
+  open: boolean;
+  cause: Cause | null;
+  alsoTraded: boolean;
+  txs: string[];
 }

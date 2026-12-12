@@ -20,6 +20,9 @@ Built for the **CoinGecko x Superteam "Long Tail" hackathon**, Consumer Apps tra
 
 - **Rule rings.** Three rings, one segment per day: *Allocation* (largest single token, stablecoin floor), *Exposure* (token age, top-10 holder share) and *Exit-ready* (what it costs to sell a whole position). Days Phron cannot check stay grey. An unknown is never counted as a breach.
 - **Thirteen rules, all yours to switch on.** Beyond the original five: the most long-tail tokens you hold and their total share, a SOL reserve for fees, a minimum pool liquidity, and a cap on wallet share in tokens whose creator can still mint or freeze. Each is an observed fact checked against your own limit, never a safety rating. Rules that need today's token facts (liquidity, creator control, exit cost) are unknown for earlier days rather than guessed.
+- **Price or you?** For each broken rule Phron replays the day it started three ways (doing nothing, only the swaps, only the transfers) and says which one broke it: a price move, your trade, a transfer, or both.
+- **Room before a limit.** For rules still kept, how close they are, and for share limits the price rise that would break them with everything else flat. It is arithmetic on today's holdings, not a forecast.
+- **Rules that cannot be bent after the fact.** Saved rules carry dates. Tightening applies at once, loosening starts the next UTC day, and every past day is scored with the rules in force then.
 - **"Can I sell this?"** Every token gets Jupiter quotes at 25%, 50% and 100% of the position. When there is no route, Phron says so and treats the paper value as not exit value. A token that has not traded for years is flagged as a stale price.
 - **A weekly review that adds up.** Start value, deposits, and holdings reach today's total, with the identity checked in tests. Trading is split into "if you had changed nothing", "your trades before costs" and swap costs, and labelled hindsight. Locked-in and on-paper results are shown separately.
 - **Options, not advice.** For a rule breach Phron shows trim, sell half and sell all, each with the quote, the exit cost and which rules would change. If you choose one, the server builds an unsigned Jupiter swap, simulates it, and your own wallet approves it. Leaving it as it is is always an option.
@@ -65,6 +68,7 @@ Notes from using it for real:
 - **Sign-in with Solana.** Saving rules, an email address or tracking a wallet requires a signed message. The server issues a single-use nonce, verifies the ed25519 signature (`tweetnacl`) against the address, and returns an HMAC-signed 7-day session. Reading stays open by address. Only a wallet that signed in is stored.
 - **Exit quotes.** Jupiter's quote API prices a sell at each size. "No route" is handled as a first-class result.
 - **Swaps.** For a chosen option the server asks Jupiter to build the swap, gets back an **unsigned** versioned transaction, and dry-runs it with `simulateTransaction` on a Solana RPC (`@solana/web3.js`). The browser then asks the user's wallet (Phantom, Solflare or Backpack) to `signAndSendTransaction`. Phron never holds a key and cannot move funds.
+- **A committed rulebook.** A signed-in person can write a SHA-256 fingerprint of their rules to Solana in a Memo (`phron:rules:v1:<hash>`), signed and paid by their own wallet. The server builds the unsigned transaction, then reads it back from the chain and records it only if it succeeded, was signed by that wallet and carries the hash of the rules saved at that moment. Anyone can recompute the hash from the rules. It proves what the wallet committed to and when, not how well the rules were kept, and no limit is written on chain.
 
 ## Run it locally
 
@@ -138,6 +142,8 @@ Token logos load straight from CoinGecko's image servers, with no referrer sent,
 
 - Past-day exposure and exit-ready checks are unknown until Phron has saved daily snapshots, except token age. Those days stay grey.
 - A token that has not traded for over a week has no live market price, so Phron values it at the last price it traded at, today and in every past week, and says so in the review. Its value is a stale mark, not money you can take out.
+- Why a rule broke can only be told when balances and prices are enough to replay the day. Rules about holder share, exit cost, pool size and creator control get no cause.
+- Days before your first save are scored with the first rules you saved.
 - Tokens with no price are excluded from totals and listed.
 - Exit cost is measured against CoinGecko's price using a Jupiter quote at the moment you look. It is an estimate and excludes network fees.
 - The swap flow builds and simulates a real transaction. Signing and sending is left to your wallet.

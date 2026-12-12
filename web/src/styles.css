@@ -558,3 +558,6 @@ html[data-theme="dark"] .grpkids,html[data-theme="dark"] .grprow+.grprow{border-
 .vc-today b.up{color:var(--ok-ink)}
 .vc-today b.down{color:var(--bad-ink)}
 @media (max-width:640px){.chg{width:52px;font-size:12px}}
+
+/* why a break began: one line under the row, a shade stronger than the sub line */
+.why{color:var(--ink2)}

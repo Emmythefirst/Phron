@@ -1,12 +1,14 @@
 import { useEffect, useState } from "react";
 import { Badge, Chevron, CountUp, Credit, Disclaimer, Gate, Legend, Rings, Top, lastSevenTs, ringDays } from "../components/ui";
+import { causeShort, openBreak } from "../breaks";
+import { headroom } from "../headroom";
 import { RULE_LABEL, RULE_ORDER, focusToken, groupLooks, nameList, needsALook, staleSummary } from "../copy";
 import { RING_COLOR, RING_NAME, ago, dateLabel, usd, weekday } from "../format";
 import { Scrubber } from "../components/Scrubber";
 import { activeRings, dayLabelTs } from "../metrics";
 import { DayRules, NoteGroup, RingDetail, StatTiles, WeekStrip } from "../components/HomeParts";
 import { Sheet } from "../components/Sheet";
-import type { Review, Ring } from "../types";
+import type { Review, Ring, RuleKey } from "../types";
 
 
 export default function Home() {
@@ -43,6 +45,9 @@ function View({ r }: { r: Review }) {
   const unknown = rings.reduce((n, k) => n + days[k].filter((d) => d === "unknown").length, 0);
   const slipped = known - kept;
   const groups = groupLooks(looks);
+  const room = headroom(r).slice(0, 3);
+  // "did the market do this, or did I?" for a break that is still running
+  const why = (rule: RuleKey, token?: string) => { const b = openBreak(r, rule, token); return b ? causeShort(r, b) : null; };
   const stale = staleSummary(r);
   // "no sell route" already has its own row above when the exit-cost rule is on; only say it here for tokens that row does not cover
   const covered = new Set(looks.filter((l) => l.variant === "no_route").map((l) => l.token));
@@ -140,7 +145,7 @@ function View({ r }: { r: Review }) {
             <div className="panel">
               {groups.map((g) => g.items.length === 1 ? (
                 <a key={g.key} className="row" href={`#${g.to}`} style={{ minHeight: 56 }}>
-                  <div className="grow1"><div className="rt">{g.title}</div><div className="rs">{g.sub}</div></div>
+                  <div className="grow1"><div className="rt">{g.title}</div><div className="rs">{g.sub}</div>{why(g.items[0].rule, g.items[0].token) && <div className="rs why">{why(g.items[0].rule, g.items[0].token)}</div>}</div>
                   <Badge tone={g.tone}>{RING_NAME[g.ring]}</Badge>
                   <Chevron />
                 </a>
@@ -153,7 +158,7 @@ function View({ r }: { r: Review }) {
                   </summary>
                   <div className="lookkids">
                     {g.items.map((i) => (
-                      <a key={i.key} className="row" href={`#${i.to}`}><span className="grow1 rt">{i.name}</span><span className="rs num">{i.detail}</span><Chevron /></a>
+                      <a key={i.key} className="row" href={`#${i.to}`}><span className="grow1"><span className="rt">{i.name}</span>{why(i.rule, i.token) && <span className="rs why" style={{ display: "block" }}>{why(i.rule, i.token)}</span>}</span><span className="rs num">{i.detail}</span><Chevron /></a>
                     ))}
                   </div>
                 </details>
@@ -188,6 +193,20 @@ function View({ r }: { r: Review }) {
           </div>
         )}
 
+        {!showDay && isNow && room.length > 0 && (
+          <section className="in" style={{ ["--i" as string]: 4, marginTop: 20 }}>
+            <h2 className="sec" style={{ marginBottom: 8 }}>Room before a limit</h2>
+            <div className="panel">
+              {room.map((x) => (
+                <a key={x.key} className="row" href={x.token ? `#/token/${x.token}` : `#/rules/${x.rule}`} style={{ minHeight: 56 }}>
+                  <div className="grow1"><div className="rt">{x.title}</div><div className="rs">{x.detail}</div></div>
+                  {x.near && <Badge tone="warn">Close</Badge>}
+                  <Chevron />
+                </a>
+              ))}
+            </div>
+          </section>
+        )}
         </div>
         </div>
         <Credit show={["data", "quotes"]} note="Balances, prices and holder data." />

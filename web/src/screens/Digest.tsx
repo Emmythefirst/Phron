@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
-import { Badge, Cells, Credit, Disclaimer, Gate, Skeleton, Top, ringDays } from "../components/ui";
+import { Badge, Cells, Chevron, Credit, Disclaimer, Gate, Skeleton, Top, ringDays } from "../components/ui";
 import { activeRings, weekCompare, weekEndIndex } from "../metrics";
-import { focusToken } from "../copy";
+import { breaksInWeek, causeSentence } from "../breaks";
+import { RULE_LABEL, focusToken } from "../copy";
 import { MINUS, RING_NAME, dateLabel, usd } from "../format";
 import { useStore } from "../store";
 import type { Narration, Review } from "../types";
@@ -45,6 +46,7 @@ function View({ r, week }: { r: Review; week?: number }) {
   const lastDay = dateLabel(w.endTs - 1);
   const period = latest ? "in the last 7 days" : `in the week of ${dateLabel(w.startTs)} to ${lastDay}`;
   const focus = focusToken(r);
+  const started = breaksInWeek(r, idx).slice(0, 4);
   const added = x.inflowsUsd - x.outflowsUsd;
   const delta = x.endValueUsd - x.startValueUsd;
   const quiet = Math.abs(x.performanceUsd) < 0.005 && w.swaps === 0 && Math.abs(added) < 0.005;
@@ -97,6 +99,23 @@ function View({ r, week }: { r: Review; week?: number }) {
             );
           })}
         </div>
+
+        {started.length > 0 && (
+          <section className="in" style={{ ["--i" as string]: 2, marginTop: 24 }}>
+            <h2 className="sec" style={{ marginBottom: 8 }}>What started this week</h2>
+            <div className="panel">
+              {started.map((b) => (
+                <a key={`${b.rule}:${b.token ?? ""}:${b.ts}`} className="row" href={`#/rules/${b.rule}`} style={{ minHeight: 60 }}>
+                  <div className="grow1">
+                    <div className="rt">{RULE_LABEL[b.rule].name}{b.symbol ? `, ${b.symbol}` : ""}</div>
+                    <div className="rs">{dateLabel(b.ts)}. {causeSentence(b)}</div>
+                  </div>
+                  <Chevron />
+                </a>
+              ))}
+            </div>
+          </section>
+        )}
 
         <section className="card in" style={{ ["--i" as string]: 2, marginTop: 16, padding: 16 }} aria-live="polite">
           <div className="cap" style={{ marginBottom: 8 }}>In plain words</div>
