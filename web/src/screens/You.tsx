@@ -44,7 +44,7 @@ export default function You() {
     <>
       <Top />
       <main className="pad wide">
-        <h1 className="h1 in">You. <span className="dim">Your wallets, alerts and data.</span></h1>
+        <h1 className="h1 in">You. <span className="dim">Your wallets<span className="phone-only">, alerts</span> and data.</span></h1>
         <div className="cols cols-you">
           <div className="col-l-you">
             <section className="card in" style={{ ["--i" as string]: 1, padding: 20 }}>
@@ -91,7 +91,8 @@ export default function You() {
           </div>
 
           <div className="col-r-you">
-            <section className="in" style={{ ["--i" as string]: 2 }}>
+            {/* the sidebar has the theme button and the email link; phones have no sidebar, so they stay here for them */}
+            <section className="in phone-only" style={{ ["--i" as string]: 2 }}>
               <h2 className="sec" style={{ marginBottom: 8 }}>Appearance</h2>
               <div className="seg" role="group" aria-label="Theme">
                 {([["auto", "Auto"], ["light", "Light"], ["dark", "Dark"]] as [ThemePref, string][]).map(([id, label]) => (
@@ -101,7 +102,7 @@ export default function You() {
               <p className="cap" style={{ margin: "8px 0 0" }}>Auto follows your device. It applies everywhere, including the home page.</p>
             </section>
 
-            <section className="in" style={{ ["--i" as string]: 2 }}>
+            <section className="in phone-only" style={{ ["--i" as string]: 2 }}>
               <h2 className="sec" style={{ marginBottom: 8 }}>Alerts</h2>
               <div className="panel">
                 <a className="row" href="#/email" style={{ minHeight: 64 }}>

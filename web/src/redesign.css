@@ -341,3 +341,6 @@ html[data-theme="dark"] .b-warn{background:transparent;color:#E9B765}
 .h1.statement.second{font-size:22px;line-height:28px;margin:0}
 .h1.statement.second .up{color:var(--ok-ink);font-weight:500}
 .h1.statement.second .down{color:var(--bad-ink);font-weight:500}
+
+/* shown only where the sidebar is not (it appears from 900px) */
+@media (min-width:900px){.phone-only{display:none!important}}
