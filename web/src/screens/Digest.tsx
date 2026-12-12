@@ -74,7 +74,7 @@ function View({ r, week }: { r: Review; week?: number }) {
         </div>
 
         <div className="in" style={{ ["--i" as string]: 0, marginTop: 12 }}>
-          <h1 className="h1" style={{ margin: 0, textWrap: "balance" }}>
+          <h1 className="h1 statement" style={{ margin: 0, textWrap: "balance" }}>
             {cmp.known === 0 ? "No rule could be checked." : <><span className="num">{cmp.kept} of {cmp.known}</span> rule-days kept.</>}{" "}
             <span className="dim">{cmp.known === 0 ? "Phron has no data for these days." : slipped > 0 ? <><span style={{ whiteSpace: "nowrap" }}>{slipped} slipped</span> {period}.</> : `Nothing slipped ${period}.`}</span>
           </h1>

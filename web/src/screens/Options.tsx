@@ -54,7 +54,7 @@ function View({ r, mint }: { r: Review; mint: string }) {
   useEffect(() => { setPreview(null); setSig(null); }, [pick]);
 
   if (!h) {
-    return (<><Top back={{ to: "/home", label: "Home" }} /><main className="pad"><h1 className="h1">Not in this wallet. <span className="dim">That token is not among the holdings Phron can price.</span></h1></main></>);
+    return (<><Top back={{ to: "/home", label: "Overview" }} /><main className="pad"><h1 className="h1">Not in this wallet. <span className="dim">That token is not among the holdings Phron can price.</span></h1></main></>);
   }
 
   const symbol = h.symbol ?? "this token";
@@ -86,7 +86,7 @@ function View({ r, mint }: { r: Review; mint: string }) {
 
   return (
     <>
-      <Top back={{ to: "/home", label: "Home" }} />
+      <Top back={{ to: "/home", label: "Overview" }} />
       <main className="pad wide" style={{ paddingTop: 4 }}>
         <h1 className="h1">
           {allNoRoute ? <>No route to sell {symbol} was found. <span className="dim">So there is nothing to preview.</span></>

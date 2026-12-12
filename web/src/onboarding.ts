@@ -21,7 +21,7 @@ export function resetOnboarding() {
 
 /** The four tabs the tour walks through, in order. The last one is where a new person starts using the app. */
 export const TOUR: { to: string; title: string; line: string; body: string }[] = [
-  { to: "/home", title: "Home", line: "Your week at a glance.", body: "Three rings show how many of your rule-days stayed inside your own limits. Tap a ring or a day to see what happened." },
+  { to: "/home", title: "Overview", line: "Your week at a glance.", body: "Three rings show how many of your rule-days stayed inside your own limits. Tap a ring or a day to see what happened." },
   { to: "/portfolio", title: "Portfolio", line: "What you hold, and what it would sell for.", body: "Paper value is not exit value. Each token shows a real sell quote, or says plainly that no route was found." },
   { to: "/insights", title: "Insights", line: "What Phron noticed.", body: "Patterns in your own history: which rule slips most, which days, and how this week compares with the last." },
   { to: "/rules", title: "Rules", line: "This is where you decide.", body: "Set limits for size, cash and exit cost. Phron never says what to buy or sell. It only checks the rules you set." },

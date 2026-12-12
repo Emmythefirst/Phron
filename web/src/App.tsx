@@ -13,10 +13,12 @@ import EmailScreen from "./screens/Email";
 import Digest from "./screens/Digest";
 import Landing from "./screens/Landing";
 import Prompts from "./components/Prompts";
+import { Shell } from "./components/Shell";
 import { lazy, Suspense } from "react";
 import { useStore } from "./store";
 import { applyTheme, useTheme } from "./hooks";
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect } from "react";
+import redesign from "./redesign.css?inline";
 const DataToggle = import.meta.env.DEV ? lazy(() => import("./dev/DataToggle")) : null;
 
 export default function App() {
@@ -25,12 +27,22 @@ export default function App() {
   const theme = useTheme();
   // one theme for the whole site, the landing page included
   useEffect(() => { applyTheme(theme.resolved); }, [theme.resolved]);
+  // the app has its own styles on top of the shared ones; the landing page must not get them
+  const onLanding = route.name === "landing";
+  useLayoutEffect(() => {
+    if (onLanding) return;
+    const el = document.createElement("style");
+    el.textContent = redesign;
+    document.head.appendChild(el);
+    return () => el.remove();
+  }, [onLanding]);
   if (import.meta.env.DEV) (window as unknown as { __phronSay?: (m: string) => void }).__phronSay = say; // dev-only test handle
   const dev = DataToggle ? <Suspense fallback={null}><DataToggle /></Suspense> : null;
   if (route.name === "landing") return <><Landing />{dev}<Toast text={toast} /></>;
   const screen = !address || route.name === "connect" ? "connect" : route.name;
-  return (
-    <div className="app">
+  const app = route.name === "connect" || !address;
+  const screens = (
+    <>
       <Screen name={route.name === "token" || route.name === "options" ? `${route.name}` : screen} key={route.name === "token" || route.name === "options" ? `${route.name}/${route.mint}` : screen}>
         {screen === "connect" && <Connect />}
         {screen === "home" && <Home />}
@@ -48,6 +60,8 @@ export default function App() {
       {address && screen !== "connect" && <Prompts route={route} />}
       {dev}
       <Toast text={toast} />
-    </div>
+    </>
   );
+  // the connect screen stands alone; every other screen sits in the frame with the sidebar
+  return app ? <div className="app solo">{screens}</div> : <Shell route={route}>{screens}</Shell>;
 }

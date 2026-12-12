@@ -3,13 +3,26 @@ import { Sheet } from "./Sheet";
 import { go, type Route } from "../router";
 import { useStore } from "../store";
 import { cycleSeen, markCycleSeen, markTourDone, reviewCycle, TOUR, weekLine } from "../onboarding";
+import { api } from "../api";
+import type { Rules } from "../types";
+
+/** One line a person can choose by. */
+const describe = (p: Rules) => [
+  `No token above ${p.maxSingleTokenPct}%`,
+  p.minUsdcPct ? `${p.minUsdcPct}% kept in stablecoins` : "no stablecoin floor",
+  `selling costs under ${p.maxExitCostPct}%`,
+].join(", ");
 
 /** Screens where interrupting is fine. Never on connect, the landing page or the review itself. */
 const QUIET_OK = new Set<Route["name"]>(["home", "portfolio", "insights", "rules", "rule", "you", "token", "options"]);
 
 /** The two small modals that welcome a person: a first-run tour, and a once-a-weekend nudge to read the weekly review. */
 export default function Prompts({ route }: { route: Route }) {
-  const { address, review, load, tourOpen, startTour, endTour } = useStore();
+  const { address, review, load, tourOpen, startTour, endTour, isOwner, previewPreset } = useStore();
+  // a new person chooses how strict to be before looking around, so the first screen already means something
+  const [presets, setPresets] = useState<Record<string, Rules> | null>(null);
+  const [choosing, setChoosing] = useState(false);
+  const [choice, setChoice] = useState("balanced");
   const [step, setStep] = useState(0);
   const [weekOpen, setWeekOpen] = useState(false);
   const shown = useRef<string | null>(null);
@@ -21,7 +34,13 @@ export default function Prompts({ route }: { route: Route }) {
     window.history.replaceState(null, "", u.pathname + u.search + u.hash);
     startTour();
   }, [address, startTour]);
-  useEffect(() => { if (tourOpen) setStep(0); }, [tourOpen]);
+  useEffect(() => {
+    if (!tourOpen) return;
+    setStep(0);
+    setChoice("balanced");
+    setChoosing(!isOwner); // someone signed in already has their own rules
+    if (!isOwner) api.presets().then(setPresets).catch(() => setChoosing(false));
+  }, [tourOpen]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const finishTour = useCallback(() => {
     markTourDone();
@@ -49,22 +68,44 @@ export default function Prompts({ route }: { route: Route }) {
   const line = review ? weekLine(review) : null;
   const s = TOUR[step];
   const last = step === TOUR.length - 1;
+  const extra = isOwner ? 0 : 1; // the choosing step
+  const at = choosing ? 0 : step + extra;
+  const total = TOUR.length + extra;
+  const pick = () => { previewPreset(choice); setChoosing(false); go(TOUR[0].to); };
 
   return (
     <>
-      <Sheet open={tourOpen && !!address} onClose={finishTour} title={s.title} closeLabel="Skip tour">
+      <Sheet open={tourOpen && !!address} onClose={finishTour} title={choosing ? "How strict should Phron be?" : s.title} closeLabel="Skip tour">
         <div className="tour">
-          <div className="tour-bar" role="img" aria-label={`Step ${step + 1} of ${TOUR.length}`}>
-            {TOUR.map((_, i) => <i key={i} className={i <= step ? "on" : ""} />)}
+          <div className="tour-bar" role="img" aria-label={`Step ${at + 1} of ${total}`}>
+            {Array.from({ length: total }, (_, i) => <i key={i} className={i <= at ? "on" : ""} />)}
           </div>
-          <div className="tour-step" key={step}>
-            <p className="tour-h">{s.line}</p>
-            <p className="tour-p">{s.body}</p>
-          </div>
-          <div className="tour-foot">
-            {step > 0 && <button className="btn btn-secondary" onClick={() => move(step - 1)}>Back</button>}
-            <button className="btn btn-primary" onClick={() => (last ? finishTour() : move(step + 1))}>{last ? "Finish" : "Next"}</button>
-          </div>
+          {choosing ? (
+            <>
+              <div className="picks" role="radiogroup" aria-label="Starting rules">
+                {presets ? Object.entries(presets).map(([name, p]) => (
+                  <button key={name} type="button" role="radio" aria-checked={choice === name} className={choice === name ? "pick on" : "pick"} onClick={() => setChoice(name)}>
+                    <b style={{ textTransform: "capitalize" }}>{name}</b>
+                    <span>{describe(p)}</span>
+                  </button>
+                )) : <p className="tour-p">Loading the choices…</p>}
+              </div>
+              <p className="cap" style={{ margin: 0 }}>This only previews. Save it on Rules to keep it, or change any number there.</p>
+              <div className="tour-foot"><button className="btn btn-primary" disabled={!presets} onClick={pick}>Continue</button></div>
+            </>
+          ) : (
+            <>
+              <div className="tour-step" key={step}>
+                <p className="tour-h">{s.line}</p>
+                <p className="tour-p">{s.body}</p>
+                {step === 0 && review && weekLine(review) && <p className="tour-score">{weekLine(review)}</p>}
+              </div>
+              <div className="tour-foot">
+                {step > 0 && <button className="btn btn-secondary" onClick={() => move(step - 1)}>Back</button>}
+                <button className="btn btn-primary" onClick={() => (last ? finishTour() : move(step + 1))}>{last ? "Finish" : "Next"}</button>
+              </div>
+            </>
+          )}
         </div>
       </Sheet>
 

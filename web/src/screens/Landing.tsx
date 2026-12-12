@@ -6,6 +6,8 @@ import { go } from "../router";
 import { useStore } from "../store";
 import type { CoreRing as Ring } from "../types";
 import "../landing.css";
+import { RingStack } from "../components/RingStack";
+import { useOrbit, useReturn, useReveal, useSmartHeader, useStandUp } from "../landingMotion";
 
 const ATTR = "https://www.coingecko.com/en/api/?utm_source=phron&utm_medium=referral";
 const RINGS: Ring[] = ["allocation", "exposure", "exitReady"];
@@ -38,27 +40,36 @@ function tally(upto: number, rings: Ring[] = RINGS) {
 }
 
 /* ---------- the rings, drawn from the real week ---------- */
-function LiveRings({ shown, size }: { shown: number; size: number }) {
+function LiveRings({ shown, size, layered }: { shown: number; size: number; layered?: boolean }) {
   const label = RINGS.map((k) => {
     const t = tally(7, [k]);
     const gap = 7 - t.known;
     return `${RING_NAME[k]} kept ${t.kept} of ${t.known || 7} days${gap ? `, ${gap} without data` : ""}`;
   }).join(". ");
+  const name = `Three rings, one segment per day, Sunday to today, for a public sample wallet. ${label}.`;
+  const segments = (ring: Ring, ri: number) =>
+    SNAP.rings[ring].map((s: Day, i: number) => {
+      const on = i < shown;
+      const color = s === "ok" ? RING_COLOR[ring] : s === "breach" ? "var(--breach)" : "var(--unknown)";
+      const common = { cx: 74, cy: 74, r: RADIUS[ring], fill: "none", pathLength: 70, strokeDashoffset: -10 * i, transform: "rotate(-90 74 74)" };
+      return (
+        <g key={ring + i}>
+          <circle {...common} style={{ stroke: "var(--surface2)" }} strokeWidth={9} strokeDasharray="8.6 61.4" />
+          <circle {...common} className="lseg" strokeWidth={s === "unknown" ? 3 : 9} strokeDasharray={on ? "8.6 61.4" : "0 70"} style={{ stroke: color, transitionDelay: on ? `${ri * 70}ms` : "0ms" }} />
+        </g>
+      );
+    });
+  // layered: one sheet per ring, so they can be pulled apart in depth
+  if (layered) {
+    return (
+      <div className="orb3d" role="img" aria-label={name}>
+        {RINGS.map((ring, ri) => <svg key={ring} className="orb-layer" viewBox="0 0 148 148" aria-hidden="true">{segments(ring, ri)}</svg>)}
+      </div>
+    );
+  }
   return (
-    <svg className="lrings" width={size} height={size} viewBox="0 0 148 148" role="img" aria-label={`Three rings, one segment per day, Sunday to today, for a public sample wallet. ${label}.`}>
-      {RINGS.map((ring, ri) =>
-        SNAP.rings[ring].map((s: Day, i: number) => {
-          const on = i < shown;
-          const color = s === "ok" ? RING_COLOR[ring] : s === "breach" ? "var(--breach)" : "var(--unknown)";
-          const common = { cx: 74, cy: 74, r: RADIUS[ring], fill: "none", pathLength: 70, strokeDashoffset: -10 * i, transform: "rotate(-90 74 74)" };
-          return (
-            <g key={ring + i}>
-              <circle {...common} style={{ stroke: "var(--surface2)" }} strokeWidth={9} strokeDasharray="8.6 61.4" />
-              <circle {...common} className="lseg" strokeWidth={s === "unknown" ? 3 : 9} strokeDasharray={on ? "8.6 61.4" : "0 70"} style={{ stroke: color, transitionDelay: on ? `${ri * 70}ms` : "0ms" }} />
-            </g>
-          );
-        })
-      )}
+    <svg className="lrings" width={size} height={size} viewBox="0 0 148 148" role="img" aria-label={name}>
+      {RINGS.map((ring, ri) => segments(ring, ri))}
     </svg>
   );
 }
@@ -97,14 +108,18 @@ function useReplay(total: number) {
 function HeroScene() {
   const { day, play } = useReplay(7);
   const t = tally(day);
+  const orb = useRef<HTMLDivElement>(null);
+  const scene = useRef<HTMLDivElement>(null);
+  useOrbit(orb);
+  useReturn(scene, { back: play }); // the week counts itself again each time you scroll back up to it
   return (
-    <div className="hstage">
+    <div className="hstage" ref={scene}>
       <div className="hstage-top">
         <span className="mono sub">Sample wallet {SNAP.wallet}</span>
         <button className="btn btn-ghost btn-sm auto" onClick={play}>Replay the week</button>
       </div>
       <div className="hbody">
-        <LiveRings shown={day} size={280} />
+        <div className="orb" ref={orb}><LiveRings shown={day} size={340} layered /></div>
         <div className="feed">
           {SNAP.events.map((e) => (
             <div key={e.text} className={`fitem${day > e.day ? " on" : ""}${"bad" in e && e.bad ? " bad" : ""}`}>
@@ -127,7 +142,7 @@ function HeroScene() {
 /* ---------- the story: five steps drive one sticky stage ---------- */
 const STEPS = [
   { t: "You write the limits.", d: "Five numbers: the most one token may take, a stablecoin floor, token age, top-10 holders and exit cost. Move one and see what it would have meant." },
-  { t: "Phron counts every day against them.", d: "Three rings, one segment a day. Black or blue is kept, pink is broken, grey is a day it could not check, never a guess." },
+  { t: "Phron counts every day against them.", d: "Three rings, one segment a day. A filled segment is kept, a red one is broken, grey is a day it could not check, never a guess." },
   { t: "It names a break the day it happens.", d: "Today this wallet is 98.6% one token against a 20% limit, and two of its tokens have no sell route at all." },
   { t: "It prices the way out.", d: "A Jupiter quote at the size you would sell, so paper value is never mistaken for money you can take out." },
   { t: "Every Monday, one review.", d: "Start, deposits, trades and costs add up to the week's total. Hindsight is labelled as hindsight." },
@@ -159,7 +174,7 @@ function RingsPane({ step }: { step: number }) {
   return (
     <div className="pane">
       <div className="pane-rings">
-        <LiveRings shown={shown} size={216} />
+        <LiveRings shown={shown} size={400} />
         <Legend upto={shown} />
       </div>
       <div key={step} className="in2">
@@ -261,6 +276,14 @@ function Story() {
   const wide = useMedia("(min-width: 900px)");
   const [active, setActive] = useState(0);
   const els = useRef<(HTMLLIElement | null)[]>([]);
+  const stage = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!wide || reduced()) return;
+    stage.current?.firstElementChild?.animate(
+      [{ transform: "perspective(1100px) rotateY(-11deg) translateZ(-50px)", opacity: 0.55 }, { transform: "none", opacity: 1 }],
+      { duration: 560, easing: "cubic-bezier(.22,1,.36,1)" },
+    );
+  }, [active, wide]);
   useEffect(() => {
     if (!wide) return;
     const io = new IntersectionObserver(
@@ -283,7 +306,7 @@ function Story() {
             </li>
           ))}
         </ol>
-        {wide && <div className="stage-wrap"><Stage step={active} /></div>}
+        {wide && <div className="stage-wrap" ref={stage}><Stage step={active} /></div>}
       </div>
       <p className="cap" style={{ margin: "24px 0 0" }}>
         Sample: public wallet {SNAP.wallet}, captured {SNAP.captured}. Balances, trades and holders: <a href={ATTR} target="_blank" rel="noopener noreferrer" className="ul">Powered by CoinGecko API</a>. Swap quotes from Jupiter.
@@ -307,11 +330,20 @@ const HOW = [
 export default function Landing() {
   const { open, sample, address } = useStore();
   const trySample = () => (sample ? open(sample) : go("/connect"));
+  const page = useRef<HTMLDivElement>(null);
+  const header = useRef<HTMLElement>(null);
+  const cta = useRef<HTMLDivElement>(null);
+  const hero = useRef<HTMLElement>(null);
+  // taking the class off again restarts the headline and ring entrances
+  useReturn(hero, { away: () => hero.current?.classList.add("away"), back: () => hero.current?.classList.remove("away") });
+  const headerState = useSmartHeader(header);
+  useReveal(page);
+  useStandUp(cta);
   const primary = () => go(address ? "/home" : "/connect");
   return (
-    <div id="landing">
-      <div className="topband">
-        <header className="wrap">
+    <div id="landing" ref={page}>
+      <header ref={header} className="lhead" data-state={headerState} onFocus={() => headerState === "hidden" && window.scrollBy(0, -8)}>
+        <div className="wrap">
           <div className="ln">
             <div className="brand"><Logo />Phron</div>
             <nav aria-label="Page"><a href="#/" onClick={jump("how")}>How it works</a><a href="#/" onClick={jump("limits")}>What it leaves out</a><a href="#/" onClick={jump("faq")}>Questions</a></nav>
@@ -320,8 +352,10 @@ export default function Landing() {
               <button className="btn btn-inv btn-sm2 auto" onClick={primary}>{address ? "Open my check-up" : "Check your wallet"}</button>
             </div>
           </div>
-        </header>
-        <section className="wrap hero">
+        </div>
+      </header>
+      <div className="topband">
+        <section className="wrap hero" ref={hero}>
           <div className="hero-copy">
             <h1 className="h1l">
               <span className="ln-line"><span style={{ ["--l" as string]: 0 }}>Did your wallet</span></span>
@@ -336,26 +370,28 @@ export default function Landing() {
             </div>
             <p className="note-line in" style={{ ["--i" as string]: 6 }}>Phron reads public data. You sign only to save rules or to swap.</p>
           </div>
-          <div className="hero-scene in" style={{ ["--i" as string]: 3 }}><HeroScene /></div>
+          <div className="hero-scene"><div className="enter3d"><HeroScene /></div></div>
         </section>
       </div>
+
+      <RingStack />
 
       <Story />
 
       <section id="limits" className="band">
         <div className="wrap band-grid">
-          <h2 className="h2l">Phron stays out of your decisions.</h2>
+          <h2 className="h2l" data-reveal="up">Phron stays out of your decisions.</h2>
           <ul className="band-list">
-            {LEAVES_OUT.map(([t, d]) => <li key={t}><strong>{t}</strong><span>{d}</span></li>)}
+            {LEAVES_OUT.map(([t, d], i) => <li key={t} data-reveal="side" style={{ ["--d" as string]: i }}><strong>{t}</strong><span>{d}</span></li>)}
           </ul>
         </div>
       </section>
 
       <section className="wrap how">
-        <h2 className="h2l" style={{ maxWidth: 640 }}>Three steps, then Mondays take care of themselves.</h2>
+        <h2 className="h2l" data-reveal="up" style={{ maxWidth: 640 }}>Three steps, then Mondays take care of themselves.</h2>
         <div className="how-grid">
-          {HOW.map(([n, t, d]) => (
-            <div key={n} className="how-step">
+          {HOW.map(([n, t, d], i) => (
+            <div key={n} className="how-step" data-reveal="flip" style={{ ["--d" as string]: i }}>
               <span className="num how-n">{n}</span>
               <div className="how-t">{t}</div>
               <div className="how-d">{d}</div>
@@ -366,7 +402,7 @@ export default function Landing() {
 
       <section id="faq" className="wrap faq-sec">
         <div className="faq-grid">
-          <h2 className="h2l">Questions <span className="dim">people ask first.</span></h2>
+          <h2 className="h2l" data-reveal="up">Questions <span className="dim">people ask first.</span></h2>
           <div className="faq">
             <details open><summary>Does Phron need my private key?</summary><p>No. It reads your public address. If you choose to act on an option, the swap is approved inside your own wallet.</p></details>
             <details><summary>Where do the numbers come from?</summary><p>Balances, trades, prices and holder data come from the <a href={ATTR} target="_blank" rel="noopener noreferrer" className="ul">CoinGecko API</a>. Exit quotes come from Jupiter. Phron does the arithmetic and shows its working.</p></details>
@@ -377,7 +413,7 @@ export default function Landing() {
       </section>
 
       <section className="wrap cta-sec">
-        <div className="cta">
+        <div className="cta" ref={cta}>
           <h2>Check your first week. <span>It takes one address.</span></h2>
           <div className="cta-side">
             <p>See your rings, your review and what each fix would cost. Nothing moves unless you approve it.</p>

@@ -26,6 +26,7 @@ export function Heatmap({ r, sel, onPick }: { r: Review; sel: number | null; onP
           return (
             <button
               key={k}
+              style={{ ["--c" as string]: k }}
               className={`hc hc-${s}${i === sel ? " sel" : ""}`}
               aria-pressed={i === sel}
               aria-label={`${dateLabel(ts)}: ${STATE_WORD[s]}`}

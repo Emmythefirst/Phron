@@ -66,7 +66,7 @@ function View({ r, shared }: { r: Review; shared?: string }) {
     const max = RULE_CAP[k];
     return (
       <div key={k} className="row" style={{ minHeight: 62 }}>
-        <a className="grow1 rule-link" href={`#/rules/${k}`}><div className="rt">{meta.name}</div><div className="rs">{meta.help}. See its history</div></a>
+        <a className="grow1 rule-link" href={`#/rules/${k}`}><div className="rt">{meta.name}</div><div className="rs">{meta.help}</div></a>
         <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
           <input className="rowinput" style={{ width: Math.min(150, Math.max(72, 30 + String(v ?? "").length * 11)) }} type="number" inputMode="decimal" min={0} max={max} value={on ? v : ""} disabled={!on} aria-label={`${meta.name} limit in ${UNIT_LABEL[meta.unit]}`}
             onChange={(e) => { const n = Number(e.target.value); if (e.target.value !== "" && Number.isFinite(n)) set(k, Math.max(0, Math.min(max, RULE_INT[k] ? Math.round(n) : n))); }} />

@@ -1,34 +1,23 @@
 import { useState } from "react";
-import { Badge, Credit, Disclaimer, Gate, Spark, Top } from "../components/ui";
+import { Credit, Disclaimer, Gate, Spark, Top } from "../components/ui";
 import { DayRules } from "../components/HomeParts";
 import { Heatmap } from "../components/Heatmap";
 import { Sheet } from "../components/Sheet";
 import { useMedia } from "../hooks";
 import { useStore } from "../store";
 import { shareWeek } from "../shareCard";
+import { ActivityCard } from "../components/ActivityCard";
 import { recurringBreak } from "../breaks";
-import { RULE_LABEL, eventText } from "../copy";
+import { RULE_LABEL } from "../copy";
 import { dateLabel, pct, usd, weekday } from "../format";
 import { anchorAndWeakest, dayLabelTs, reflection, ruleRates, weekdayPattern, weeklyTrend, weekEndIndex, windowTally } from "../metrics";
-import type { Review, TimelineEvent } from "../types";
+import type { Review } from "../types";
 
 export default function Insights() {
   return <Gate wide>{(r) => <View r={r} />}</Gate>;
 }
 
 const WD = ["M", "T", "W", "T", "F", "S", "S"];
-const utcDay = (ts: number) => new Date(ts * 1000).toISOString().slice(0, 10);
-
-function groupByDay(events: TimelineEvent[]) {
-  const groups: { key: string; ts: number; items: TimelineEvent[] }[] = [];
-  for (const e of [...events].sort((a, b) => b.ts - a.ts)) {
-    const key = utcDay(e.ts);
-    const g = groups[groups.length - 1];
-    if (g && g.key === key) g.items.push(e); else groups.push({ key, ts: e.ts, items: [e] });
-  }
-  return groups;
-}
-
 function View({ r }: { r: Review }) {
   const [sel, setSel] = useState<number | null>(null);
   const wide = useMedia("(min-width: 900px)");
@@ -41,9 +30,6 @@ function View({ r }: { r: Review }) {
     finally { setSharing(false); }
   };
   const dayTitle = (i: number) => (i === r.dayTs.length - 1 ? "Today" : `${weekday(dayLabelTs(r, i))}, ${dateLabel(dayLabelTs(r, i))}`);
-  const [more, setMore] = useState(false);
-  const [openDays, setOpenDays] = useState<Set<string>>(new Set());
-  const toggleDay = (k: string) => setOpenDays((c) => { const n = new Set(c); if (n.has(k)) n.delete(k); else n.add(k); return n; });
   const refl = reflection(r);
   const trend = weeklyTrend(r, 8);
   const trendVals = trend.map((t) => t.pct).filter((x): x is number => x != null);
@@ -51,8 +37,6 @@ function View({ r }: { r: Review }) {
   const rates = ruleRates(r);
   const { anchor, weakest } = anchorAndWeakest(r);
   const repeat = recurringBreak(r);
-  const groups = groupByDay(r.events);
-  const shown = more ? groups : groups.slice(0, 4);
   const weeks = [...r.weeks].reverse();
 
   return (
@@ -170,34 +154,9 @@ function View({ r }: { r: Review }) {
               </section>
             )}
 
-            <section className="card in insight" style={{ ["--i" as string]: 4 }}>
-              <div className="ilabel">Activity</div>
-              {groups.length === 0 && <p className="cap" style={{ margin: 0 }}>Nothing yet. Rule changes and trades show up here as Phron sees them.</p>}
-              {shown.map((g) => (
-                <div key={g.key} className="agroup">
-                  <div className="aday">{weekday(g.ts)}, {dateLabel(g.ts)}<span className="sub"> · {g.items.length} {g.items.length === 1 ? "event" : "events"}</span></div>
-                  {(openDays.has(g.key) ? g.items : g.items.slice(0, 5)).map((e, i) => {
-                    const t = eventText(r, e);
-                    return (
-                      <div key={i} className="aitem">
-                        <span className={t.bad ? "apt bad" : "apt"} />
-                        <div className="grow1">
-                          <div className="rt">{t.title}</div>
-                          {(t.sub || e.evidenceTx[0]) && (
-                            <div className="rs">{t.sub}{e.evidenceTx[0] && <> <a style={{ color: "var(--blue)" }} href={`https://solscan.io/tx/${e.evidenceTx[0]}`} target="_blank" rel="noopener noreferrer">Transaction</a></>}</div>
-                          )}
-                        </div>
-                        {t.badge && <Badge tone={t.badge.tone}>{t.badge.text}</Badge>}
-                      </div>
-                    );
-                  })}
-                  {g.items.length > 5 && <button className="linkbtn rs" style={{ minHeight: 40, paddingLeft: 22 }} onClick={() => toggleDay(g.key)}>{openDays.has(g.key) ? "Show fewer" : `Show ${g.items.length - 5} more`}</button>}
-                </div>
-              ))}
-              {groups.length > 4 && <button className="btn btn-ghost btn-sm auto" style={{ marginTop: 8 }} onClick={() => setMore((m) => !m)}>{more ? "Show less" : `Show ${groups.length - 4} more days`}</button>}
-            </section>
           </div>
         </div>
+        <div className="in" style={{ ["--i" as string]: 4, marginTop: 12 }}><ActivityCard r={r} /></div>
         <Credit show={["data"]} note="Prices, balances and trade history." />
         <Disclaimer />
         {!wide && (

@@ -23,7 +23,7 @@ export const HABIT_RULES: RuleKey[] = ["maxSwapsPerWeek", "maxTradeUsd", "maxBuy
 export const RULE_GROUPS: { title: string; note?: string; rules: RuleKey[] }[] = [
   { title: "What you hold", rules: ["maxSingleTokenPct", "maxLongTailPct", "maxTokenCount", "minUsdcPct", "minSolReserve"] },
   { title: "The tokens you hold", note: "Observed facts about each token, checked against your own limits. Never a safety rating.", rules: ["minTokenAgeDays", "maxTop10Pct", "minLiquidityUsd", "maxAuthorityPct", "maxExitCostPct"] },
-  { title: "How you trade", note: "Habit rules look at what you do, not what you hold. They are off until you switch one on, and they add a fourth ring to Home.", rules: HABIT_RULES },
+  { title: "How you trade", note: "Habit rules look at what you do, not what you hold. They are off until you switch one on, and they add a fourth ring to Overview.", rules: HABIT_RULES },
 ];
 export const RULE_ORDER: RuleKey[] = RULE_GROUPS.flatMap((g) => g.rules);
 

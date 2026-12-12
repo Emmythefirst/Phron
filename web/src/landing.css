@@ -1,4 +1,4 @@
-/* Landing page. Real data only (see landingData.ts). Motion: the hero entrance, the week replay, and the sticky story. Nothing fades in on scroll. */
+/* Landing page. Real data only (see landingData.ts). Motion lives at the end of this file and in landingMotion.ts. */
 #landing{background:var(--app-bg);color:var(--ink2)}
 .wrap{max-width:1200px;margin:0 auto;padding:0 24px}
 .ul{text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--line2)}
@@ -25,7 +25,7 @@
 .actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:32px}
 .note-line{margin:20px 0 0;font-size:14px;line-height:20px;color:var(--sub)}
 
-.hstage{position:relative;background:var(--card);border-radius:28px;box-shadow:var(--elev);padding:16px 24px 24px}
+.hstage{position:relative;padding:0}
 .hstage-top{display:flex;align-items:center;justify-content:space-between;min-height:40px}
 .lrings{display:block;margin:12px auto 0;max-width:100%;height:auto}
 .lseg{transition:stroke-dasharray 460ms var(--out)}
@@ -170,3 +170,95 @@
 html[data-theme="dark"] .topband{background:#131317}
 html[data-theme="dark"] .fitem.bad{background:#2B2210}
 html[data-theme="dark"] .band,html[data-theme="dark"] .cta{box-shadow:0 0 0 1px rgb(255 255 255 / .07)}
+
+/* ======== motion ======== */
+
+/* header: in the page at the top, gone going down, floating going up */
+.lhead{position:fixed;top:0;left:0;right:0;z-index:30;pointer-events:none;transition:translate 380ms var(--out),top 320ms var(--out)}
+.lhead .wrap{transition:max-width 380ms var(--out),padding 380ms var(--out)}
+.lhead .ln{pointer-events:auto;border:1px solid transparent;border-radius:16px;transition:background-color 260ms var(--std),border-color 260ms var(--std),box-shadow 320ms var(--out),padding 380ms var(--out),height 320ms var(--out)}
+.lhead[data-state="hidden"]{translate:0 -120%}
+.lhead[data-state="float"]{top:12px}
+.lhead[data-state="float"] .wrap{max-width:960px}
+.lhead[data-state="float"] .ln{height:56px;padding:0 10px 0 18px;border-color:var(--line);background:color-mix(in srgb,var(--card) 82%,transparent);-webkit-backdrop-filter:blur(14px) saturate(160%);backdrop-filter:blur(14px) saturate(160%);box-shadow:0 18px 40px -22px rgb(0 0 0 / .45)}
+.topband{padding-top:64px}
+.story,.band,.how,.faq-sec{scroll-margin-top:80px}
+
+/* hero rings: free-standing, they arrive turning, and turn again under the cursor */
+.enter3d{transform-style:preserve-3d}
+.hero-scene{perspective:1400px}
+.hbody{grid-template-columns:340px minmax(0,1fr)}
+.orb{width:100%;max-width:340px;aspect-ratio:1;perspective:900px;touch-action:pan-y;cursor:grab}
+.orb3d{position:relative;width:100%;height:100%;transform-style:preserve-3d}
+.orb-layer{position:absolute;inset:0;display:block;width:100%;height:100%;overflow:visible}
+.hbody .fitem{background:var(--card)}
+.hbody .fitem.bad{background:#FFF8EA}
+html[data-theme="dark"] .hbody .fitem.bad{background:#2B2210}
+@media (max-width:1099px){.hbody{grid-template-columns:1fr;justify-items:center}.orb{max-width:300px}}
+
+/* three rings pulled apart */
+.stack-sec{height:230vh}
+.stack-pin{position:sticky;top:0;display:flex;align-items:center;height:100vh;height:100svh;overflow:hidden}
+.stack-grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:48px;align-items:center;width:100%}
+.stack-list{list-style:none;margin:40px 0 0;padding:0}
+.stack-list li{display:flex;gap:14px;padding:18px 0;border-top:1px solid var(--line);opacity:.28;transition:opacity 300ms var(--out),translate 300ms var(--out)}
+.stack-list li.on{opacity:1;translate:6px 0}
+.stack-list i{flex:none;width:10px;height:10px;margin-top:8px;border-radius:3px}
+.stack-ask{font-size:22px;line-height:28px;font-weight:500;letter-spacing:-.02em;color:var(--ink)}
+.stack-meta{margin-top:2px;font-size:14px;line-height:20px;color:var(--sub)}
+.stack-scene{display:flex;align-items:center;justify-content:center;height:520px;perspective:1300px}
+.stack3d{position:relative;width:min(400px,100%);aspect-ratio:1;transform-style:preserve-3d;transform:rotateX(58deg);will-change:transform;--lift:96px}
+.layer{position:absolute;inset:0;transform-style:preserve-3d;opacity:.22;transition:opacity 320ms var(--out);transform:translateZ(var(--z))}
+.layer:nth-child(1){--z:var(--lift)}
+.layer:nth-child(2){--z:0px}
+.layer:nth-child(3){--z:calc(var(--lift) * -1)}
+.layer.on{opacity:1}
+.layer svg{display:block;width:100%;height:100%;overflow:visible}
+.plate{fill:none;stroke:var(--line2);stroke-width:15;opacity:.28}
+
+/* reveals: once, only after the script says so (without it everything is simply visible) */
+#landing.motion [data-reveal]{opacity:0;transition:opacity 620ms var(--out),transform 760ms var(--out);transition-delay:calc(var(--d,0) * 90ms)}
+#landing.motion [data-reveal="up"]{transform:translateY(34px)}
+#landing.motion [data-reveal="side"]{transform:translateX(64px)}
+#landing.motion [data-reveal="flip"]{transform:perspective(900px) rotateX(-58deg) translateY(18px);transform-origin:top center}
+#landing.motion [data-reveal].seen{opacity:1;transform:none}
+
+.cta{transform-origin:center bottom;will-change:transform}
+
+@media (prefers-reduced-motion:no-preference){
+  @keyframes standUp{from{opacity:0;transform:rotateY(-24deg) rotateX(10deg) translate3d(30px,40px,-120px)}}
+  .enter3d{animation:standUp 1100ms cubic-bezier(.22,1,.36,1) 180ms backwards}
+}
+@media (prefers-reduced-motion:reduce){
+  .lhead,.lhead .wrap,.lhead .ln,.stack-list li,.layer{transition:none}
+  .stack-sec{height:auto}
+  .stack-pin{position:static;height:auto;padding:96px 0;overflow:visible}
+}
+@media (max-width:899px){
+  .lhead[data-state="float"]{top:8px}
+  .lhead[data-state="float"] .wrap{padding:0 10px}
+  .lhead[data-state="float"] .ln{padding:0 8px 0 14px;gap:12px}
+  .stack-sec{height:240vh}
+  .stack-grid{grid-template-columns:minmax(0,1fr);gap:8px}
+  .stack-grid>div:first-child .h2l{font-size:28px}
+  .stack-list{margin-top:16px}
+  .stack-list li{padding:10px 0}
+  .stack-ask{font-size:17px;line-height:22px}
+  .stack-scene{height:38svh;order:-1}
+  .stack3d{width:min(230px,62vw);--lift:58px}
+}
+
+/* story rings as large as the pulled-apart ones; on a short screen they give way so the panel under them stays in view */
+.stagecard .lrings{width:clamp(220px,calc(100svh - 460px),400px);height:auto}
+@media (max-width:899px){.stagecard .lrings{width:min(320px,100%)}}
+
+/* the stack never stops: each ring turns on its own axis, the middle one the other way, while the whole leans to and fro */
+@media (prefers-reduced-motion:no-preference){
+  @keyframes spinLayer{from{transform:translateZ(var(--z)) rotate(0deg)}to{transform:translateZ(var(--z)) rotate(360deg)}}
+  @keyframes sway{from{transform:rotateX(54deg) rotateY(-10deg)}to{transform:rotateX(64deg) rotateY(10deg)}}
+  .stack3d{animation:sway 7s ease-in-out infinite alternate}
+  .layer:nth-child(1){animation:spinLayer 22s linear infinite}
+  .layer:nth-child(2){animation:spinLayer 17s linear infinite reverse}
+  .layer:nth-child(3){animation:spinLayer 12s linear infinite}
+}
+.hero.away .ln-line>span,.hero.away .in,.hero.away .enter3d{animation:none}

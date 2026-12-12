@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useOrbit } from "../landingMotion";
 import { Badge, Chevron, CountUp, Credit, Disclaimer, Gate, Legend, Rings, Top, lastSevenTs, ringDays } from "../components/ui";
 import { causeShort, openBreak } from "../breaks";
 import { headroom } from "../headroom";
@@ -17,6 +18,8 @@ export default function Home() {
 
 function View({ r }: { r: Review }) {
   const [hot, setHot] = useState<Ring | null>(null);
+  const orbit = useRef<HTMLDivElement>(null);
+  useOrbit(orbit, 30);
   const [ringKind, setRingKind] = useState<Ring>("allocation");
   const [ringOpen, setRingOpen] = useState(false);
   const latest = r.dayTs.length - 1;
@@ -57,7 +60,7 @@ function View({ r }: { r: Review }) {
   return (
     <>
       <Top />
-      <main className="pad wide">
+      <main className="pad wide home">
         {noData ? (
           <>
             <h1 className="h1">Nothing to check yet. <span className="dim">This wallet holds no tokens.</span></h1>
@@ -65,7 +68,7 @@ function View({ r }: { r: Review }) {
           </>
         ) : (
           isNow ? (
-            <h1 className="h1 in" style={{ ["--i" as string]: 0 }}>
+            <h1 className="h1 statement in" style={{ ["--i" as string]: 0 }}>
               <CountUp value={kept} /> of {known} rule-days kept.{" "}
               <span className="dim">
                 {slipped > 0 ? <><span style={{ whiteSpace: "nowrap" }}><CountUp value={slipped} /> slipped</span> in the last 7 days.</> : unknown > 0 ? `${unknown} have no data yet.` : "Nothing slipped."}
@@ -73,7 +76,7 @@ function View({ r }: { r: Review }) {
             </h1>
           ) : (
             <>
-              <h1 className="h1">
+              <h1 className="h1 statement">
                 {known === 0 ? "No rule was checked." : <><span className="num">{kept} of {known}</span> rule-days kept.</>}{" "}
                 <span className="dim">{known === 0 ? "Phron has no data for these days." : "Looking back at"} the 7 days to {weekday(ts[ts.length - 1])}, {dateLabel(ts[ts.length - 1])}.</span>
               </h1>
@@ -93,7 +96,7 @@ function View({ r }: { r: Review }) {
         <div className="col-l">
         <section className="card in ringcard" style={{ ["--i" as string]: 1, padding: 20 }}>
           <div className="ringrow">
-            <Rings days={days} labelTs={ts} size={168} hot={hot} />
+            <div className="ring3d" ref={orbit}><Rings days={days} labelTs={ts} size={168} hot={hot} layered /></div>
             <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 14 }}>
               {rings.map((k) => {
                 const kk = days[k].filter((d) => d === "ok").length;
@@ -112,11 +115,7 @@ function View({ r }: { r: Review }) {
           </div>
           <Legend />
         </section>
-        {!noData && r.dayTs.length > 7 && (
-          <section className="card in" style={{ ["--i" as string]: 2, marginTop: 12, padding: 16 }}>
-            <Scrubber r={r} end={end} onChange={scrub} playing={playing} onPlay={play} />
-          </section>
-        )}
+        <div className="home-actions">
         {focus && isNow && (
           <a className="btn btn-primary in" style={{ ["--i" as string]: 4, marginTop: 12 }} href={`#/options/${focus.token}`}>See options for {focus.symbol ?? "this token"}</a>
         )}
@@ -124,6 +123,7 @@ function View({ r }: { r: Review }) {
           <span className="grow1 rs" style={{ fontSize: 13 }}>Worth now <b className="num" style={{ color: "var(--ink)", fontWeight: 500 }}>{usd(r.now.totalUsd)}</b></span>
           <span className="rt" style={{ fontSize: 13, color: "var(--blue)" }}>Read this week's review</span>
         </a>}
+        </div>
         </div>
         <div className="col-r">
         {!noData && showDay && (
@@ -209,6 +209,11 @@ function View({ r }: { r: Review }) {
         )}
         </div>
         </div>
+        {!noData && r.dayTs.length > 7 && (
+          <section className="card in" style={{ ["--i" as string]: 5, marginTop: 20, padding: 16 }}>
+            <Scrubber r={r} end={end} onChange={scrub} playing={playing} onPlay={play} />
+          </section>
+        )}
         <Credit show={["data", "quotes"]} note="Balances, prices and holder data." />
         <Disclaimer />
         <Sheet open={ringOpen} onClose={() => setRingOpen(false)} title={RING_NAME[ringKind]}>

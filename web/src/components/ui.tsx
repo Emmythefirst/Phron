@@ -22,6 +22,8 @@ export const Icon = {
   lock: () => <I><rect x="4.5" y="9" width="11" height="7.5" rx="2" /><path d="M7 9V7a3 3 0 0 1 6 0v2" /></I>,
   shield: () => <I><path d="M10 3.5 4.5 5.5v4.2c0 3.2 2.3 5.6 5.5 6.8 3.2-1.2 5.5-3.6 5.5-6.8V5.5Z" /><path d="m7.6 10 1.8 1.8 3-3.4" /></I>,
   mail: () => <I><rect x="3" y="5" width="14" height="10.5" rx="2" /><path d="m3.8 6.2 6.2 4.6 6.2-4.6" /></I>,
+  sun: () => <I><circle cx="10" cy="10" r="3.2" /><path d="M10 2.8v1.6M10 15.6v1.6M2.8 10h1.6M15.6 10h1.6M4.9 4.9 6 6M14 14l1.1 1.1M15.1 4.9 14 6M6 14l-1.1 1.1" /></I>,
+  moon: () => <I><path d="M16.2 11.8A6.5 6.5 0 0 1 8.2 3.8a6.5 6.5 0 1 0 8 8Z" /></I>,
   bell: () => <I><path d="M5.5 14.5V9a4.5 4.5 0 0 1 9 0v5.5l1 1h-11Z" /><path d="M8.5 17a1.6 1.6 0 0 0 3 0" /></I>,
 };
 
@@ -58,7 +60,7 @@ export function Top({ back }: { back?: { to: string; label: string } }) {
 }
 
 const TABS: { to: string; label: string; icon: () => ReactNode; names: Route["name"][] }[] = [
-  { to: "/home", label: "Home", icon: Icon.home, names: ["home", "options"] },
+  { to: "/home", label: "Overview", icon: Icon.home, names: ["home", "options"] },
   { to: "/portfolio", label: "Portfolio", icon: Icon.holdings, names: ["portfolio", "token"] },
   { to: "/insights", label: "Insights", icon: Icon.insights, names: ["insights", "digest"] },
   { to: "/rules", label: "Rules", icon: Icon.rules, names: ["rules", "rule"] },
@@ -204,7 +206,7 @@ export function Spark({ values, w = 72, h = 24 }: { values: number[]; w?: number
   const [lx, ly] = pts[pts.length - 1];
   return (
     <svg className="spark" width={w} height={h} viewBox={`0 0 ${w} ${h}`} role="img" aria-label={`Price over the last ${values.length} days: ${change >= 0 ? "up" : "down"} ${Math.abs(change).toFixed(change > -10 && change < 10 ? 1 : 0)}%`}>
-      <polyline points={pts.map((p) => p.map((n) => n.toFixed(1)).join(",")).join(" ")} fill="none" style={{ stroke: color }} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+      <polyline points={pts.map((p) => p.map((n) => n.toFixed(1)).join(",")).join(" ")} fill="none" pathLength={1} style={{ stroke: color }} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
       <circle cx={lx} cy={ly} r="2.2" style={{ fill: color }} />
     </svg>
   );
@@ -308,7 +310,7 @@ const BROKEN = "var(--breach-ring)";
 const RING_W = 11, RING_GAP = 3;
 const UNKNOWN = "var(--unknown)";
 
-export function Rings({ days, labelTs, size = 148, hot }: { days: RingDays; labelTs: number[]; size?: number; hot?: Ring | null }) {
+export function Rings({ days, labelTs, size = 148, hot, layered }: { days: RingDays; labelTs: number[]; size?: number; hot?: Ring | null; layered?: boolean }) {
   // with the habits ring on, four have to share the space: a little thinner and closer
   const four = days.habits.length > 0;
   const ringW = four ? 9.5 : RING_W;
@@ -321,10 +323,8 @@ export function Rings({ days, labelTs, size = 148, hot }: { days: RingDays; labe
     const known = d.filter((x) => x !== "unknown").length;
     return `${RING_NAME[ring]} kept ${kept} of ${known || d.length} days${known < d.length ? `, ${d.length - known} without data` : ""}`;
   }).join(". ");
-  return (
-    <svg className="ringsvg" width={size} height={size} viewBox="0 0 148 148" role="img" aria-label={`${order.length === 4 ? "Four" : "Three"} rings, one segment per day, ${labelTs.length ? weekday(labelTs[0]) + " to " + weekday(labelTs[labelTs.length - 1]) : "last 7 days"}. ${label}.`} style={{ flex: "none" }}>
-      {order.map(({ ring, r }) =>
-        days[ring].map((st, i) => {
+  const segments = ({ ring, r }: { ring: Ring; r: number }) =>
+    days[ring].map((st, i) => {
           const w = st === "unknown" ? 3 : ringW;
           // the circle is 70 units round, 10 a day; a rounded end sticks out by half the stroke, so it is taken off the dash
           const unit = (2 * Math.PI * r) / 70;
@@ -334,15 +334,25 @@ export function Rings({ days, labelTs, size = 148, hot }: { days: RingDays; labe
             <circle
               key={ring + i}
               className="ringseg"
-              style={{ opacity: hot && hot !== ring ? 0.18 : 1, stroke: st === "ok" ? RING_COLOR[ring] : st === "breach" ? BROKEN : UNKNOWN }}
+              style={{ opacity: hot && hot !== ring ? 0.18 : 1, stroke: st === "ok" ? RING_COLOR[ring] : st === "breach" ? BROKEN : UNKNOWN, ["--s" as string]: i }}
               cx="74" cy="74" r={r} fill="none" pathLength="70"
               strokeDashoffset={-(10 * i + cap + gap / 2)} transform="rotate(-90 74 74)"
               strokeWidth={w} strokeLinecap="round"
               strokeDasharray={`${dash} ${70 - dash}`}
             />
           );
-        })
-      )}
+        });
+  const name = `${order.length === 4 ? "Four" : "Three"} rings, one segment per day, ${labelTs.length ? weekday(labelTs[0]) + " to " + weekday(labelTs[labelTs.length - 1]) : "last 7 days"}. ${label}.`;
+  if (layered) {
+    return (
+      <div className="orb3d" role="img" aria-label={name} style={{ width: size, height: size }}>
+        {order.map((o) => <svg key={o.ring} className="orb-layer" viewBox="0 0 148 148" aria-hidden="true">{segments(o)}</svg>)}
+      </div>
+    );
+  }
+  return (
+    <svg className="ringsvg" width={size} height={size} viewBox="0 0 148 148" role="img" aria-label={name} style={{ flex: "none" }}>
+      {order.map((o) => segments(o))}
     </svg>
   );
 }
