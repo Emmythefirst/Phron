@@ -4,9 +4,12 @@ import type { Week } from "./types";
 /** The words and the arithmetic for the week's money. Fixed templates only: no model writes these. */
 
 const FLAT = 0.005;
+/** under this a week is price ticks, not news */
+export const SMALL_MOVE = 0.5;
 
 export function headline(performanceUsd: number): string {
   if (Math.abs(performanceUsd) < FLAT) return "Your holdings did not move this week.";
+  if (Math.abs(performanceUsd) < SMALL_MOVE) return "Your holdings barely moved this week.";
   return `Your holdings ${performanceUsd > 0 ? "gained" : "lost"} ${usd(Math.abs(performanceUsd), { cents: true })} this week.`;
 }
 

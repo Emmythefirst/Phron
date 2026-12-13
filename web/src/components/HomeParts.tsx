@@ -1,36 +1,7 @@
 import { Badge, Chevron } from "./ui";
 import { RULE_LABEL, RULE_ORDER, limitText } from "../copy";
-import { RULE_RING, dateLabel, weekday } from "../format";
-import { dayLabelTs, dayState } from "../metrics";
+import { RULE_RING } from "../format";
 import type { Review, Ring } from "../types";
-
-const dayOfMonth = (ts: number) => new Date(ts * 1000).getUTCDate();
-const STATE_WORD = { ok: "kept", breach: "broken", unknown: "no data" } as const;
-
-/** The seven days of the current window, one circle each. Tap a day to see how each rule did on it. */
-export function WeekStrip({ r, end, sel, onPick }: { r: Review; end: number; sel: number; onPick: (i: number) => void }) {
-  const lo = Math.max(0, end - 6);
-  const idx = Array.from({ length: end - lo + 1 }, (_, k) => lo + k);
-  return (
-    <div className="weekstrip" role="group" aria-label="The last seven days">
-      {idx.map((i, k) => {
-        const s = dayState(r, i);
-        const ts = dayLabelTs(r, i);
-        return (
-          <div key={i} className="wd in" style={{ ["--i" as string]: 1 + k * 0.6 }}>
-            <span className="wl" aria-hidden="true">{weekday(ts).charAt(0)}</span>
-            <button
-              className={`wc wc-${s}${i === sel ? " sel" : ""}${i === r.dayTs.length - 1 ? " today" : ""}`}
-              aria-pressed={i === sel}
-              aria-label={`${weekday(ts)} ${dateLabel(ts)}: ${STATE_WORD[s]}`}
-              onClick={() => onPick(i)}
-            >{dayOfMonth(ts)}</button>
-          </div>
-        );
-      })}
-    </div>
-  );
-}
 
 const RING_BLURB: Record<string, string> = {
   allocation: "How much of your wallet sits in one place: your biggest token and your USDC cushion.",

@@ -39,8 +39,6 @@ export function ago(iso: string): string {
 
 export const RING_NAME: Record<Ring, string> = { allocation: "Allocation", exposure: "Exposure", exitReady: "Exit-ready", habits: "Habits" };
 export const RING_COLOR: Record<Ring, string> = { allocation: "var(--blue)", exposure: "var(--kept)", exitReady: "#86B9F2", habits: "#0F766E" };
-/** The same colours as literal values, for the canvas, which cannot read CSS variables. */
-export const RING_HEX: Record<Ring, string> = { allocation: "#0070E0", exposure: "#111111", exitReady: "#86B9F2", habits: "#0F766E" };
 export const RULE_RING: Record<RuleKey, Ring> = {
   maxSingleTokenPct: "allocation",
   minUsdcPct: "allocation",

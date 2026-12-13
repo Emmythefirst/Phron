@@ -51,7 +51,7 @@ function View({ r }: { r: Review }) {
               <h2 className="ititle">{refl.title}</h2>
               <p className="ibody">{refl.body}</p>
               <button className="btn btn-secondary btn-sm auto" style={{ marginTop: 14 }} onClick={share} disabled={sharing} aria-busy={sharing}>{sharing ? "Making the image" : "Share my week"}</button>
-              <p className="cap" style={{ margin: "6px 0 0" }}>An image of your rule-days and rings. No balances, no address.</p>
+              <p className="cap" style={{ margin: "6px 0 0" }}>An image of your week, rule by rule. No balances, no address.</p>
               {trendVals.length >= 3 && (
                 <div className="itrend">
                   <Spark values={trendVals} w={260} h={44} />

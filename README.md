@@ -33,7 +33,7 @@ Built for the **CoinGecko x Superteam "Long Tail" hackathon**, Consumer Apps tra
 - **Habit rules.** Three optional rules that look at what you do, not what you hold: a cap on swaps in any seven days, a cap on the size of a single swap, and no buying a token that jumped the day before. They add a fourth ring, *Habits*. Days whose window reaches back past the history Phron has stay unknown.
 - **Your history, not just today.** A scrubber and calendar let you look back over eight weeks, tap any day to see how each rule did, and play the weeks back. Insights turns the history into a weekly reflection, a weekday pattern and your strongest and weakest rule, all plain arithmetic with no AI guesswork.
 - **Rule library and shareable rule sets.** Add any rule from the library, and copy a link to your rules. Whoever opens it sees exactly what it contains and chooses whether to use it; every value is validated, and a set is only numbers, never a wallet.
-- **A shareable week.** One image of your rule-days and rings, with no balances and no address.
+- **A shareable week.** A tall card with your rule-days kept and each ring day by day, with no balances and no address.
 - **Charts.** Paper value over time with an "if you sold it all today" marker, and a price chart for each token that is trading now. A token that has not traded for a week is valued at its last traded price and never charted.
 - **Light and dark.** Follows your device, or choose. It applies everywhere, the home page included.
 - **A weekly review in the same order.** The money and what moved it, a short written note from verified numbers, the comparison with doing nothing, then your rules.

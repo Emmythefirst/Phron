@@ -10,6 +10,7 @@ describe("the week's money in words", () => {
     expect(headline(-17.64)).toBe("Your holdings lost $17.64 this week.");
     expect(headline(3)).toBe("Your holdings gained $3.00 this week.");
     expect(headline(0.001)).toBe("Your holdings did not move this week.");
+    expect(headline(-0.01)).toBe("Your holdings barely moved this week.");
   });
   it("keeps deposits apart from the result", () => {
     expect(flowsLine(week(1706.15, 377.35), true)).toContain("You added $1,706.15 and took out $377.35, which is not counted");
