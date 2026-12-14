@@ -1,7 +1,7 @@
 import { PublicKey } from "@solana/web3.js";
 import { cgGet } from "./client.ts";
 import { resilientFetch } from "./net.ts";
-import { Holding, NATIVE_SOL, SOL_MINT, Swap, normMint } from "../engine/types.ts";
+import { Holding, NATIVE_SOL, SOL_MINT, Swap, kindOf, normMint } from "../engine/types.ts";
 
 const DAY = 86400;
 const WINDOW = 29 * DAY; // CoinGecko max is 30 days; stay under it
@@ -274,6 +274,10 @@ const DUST_SHARE = 0.02;
  * can name only one hop of a routed trade (USDC -> SOL -> token listed as SOL -> token) and leaves out app fees. The
  * transfers show what actually left and arrived, so amounts come from them. A transaction whose transfers do not show
  * both sides keeps what the trade list says.
+ *
+ * A swap cost is only measured when both sides are priced at the moment of the trade (from the trade list, or a
+ * stablecoin). A day's closing price can be far from that moment, and the difference is price movement, not a cost: so
+ * when only one side is priced at the fill, the other is taken to be worth the same.
  */
 export function swapsFrom(legs: TradeLeg[], transfers: Transfer[], priceAt: (token: string, ts: number) => number | null): Swap[] {
   const listed = new Map(collapseSwaps(legs).map((s) => [s.tx, s]));
@@ -291,19 +295,24 @@ export function swapsFrom(legs: TradeLeg[], transfers: Transfer[], priceAt: (tok
   for (const tx of new Set(legs.map((l) => l.tx))) {
     const ts = Math.min(...legs.filter((l) => l.tx === tx).map((l) => l.ts));
     const sides = [...(moved.get(tx) ?? [])].map(([token, amt]) => {
-      const price = prices.get(`${tx} ${token}`) ?? priceAt(token, ts);
-      return { token, amt, usd: price == null ? null : Math.abs(amt) * price };
+      const atFill = prices.get(`${tx} ${token}`) ?? (kindOf(token) === "stable" ? 1 : undefined);
+      const price = atFill ?? priceAt(token, ts);
+      return { token, amt, usd: price == null ? null : Math.abs(amt) * price, sure: atFill != null };
     });
     const side = (list: typeof sides) => {
       const sorted = list.sort((a, b) => (b.usd ?? 0) - (a.usd ?? 0));
       const main = sorted[0];
       if (!main) return null;
       const real = sorted.filter((x) => x === main || x.usd == null || main.usd == null || x.usd >= main.usd * DUST_SHARE);
-      return { token: main.token, amount: Math.abs(main.amt), usd: real.every((x) => x.usd != null) ? real.reduce((s, x) => s + x.usd!, 0) : null };
+      return { token: main.token, amount: Math.abs(main.amt), usd: real.every((x) => x.usd != null) ? real.reduce((s, x) => s + x.usd!, 0) : null, sure: real.every((x) => x.sure) };
     };
     const i = side(sides.filter((x) => x.amt < 0));
     const o = side(sides.filter((x) => x.amt > 0));
-    if (i && o) out.push({ ts, tx, tokenIn: i.token, amountIn: i.amount, tokenOut: o.token, amountOut: o.amount, inUsd: i.usd, outUsd: o.usd });
+    if (i && o) {
+      const both = i.sure && o.sure;
+      const worth = i.sure ? i.usd : o.sure ? o.usd : (i.usd ?? o.usd);
+      out.push({ ts, tx, tokenIn: i.token, amountIn: i.amount, tokenOut: o.token, amountOut: o.amount, inUsd: both ? i.usd : worth, outUsd: both ? o.usd : worth });
+    }
     else if (listed.has(tx)) out.push(listed.get(tx)!);
   }
   return out.sort((a, b) => a.ts - b.ts);

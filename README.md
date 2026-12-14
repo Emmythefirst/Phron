@@ -132,7 +132,7 @@ server/   Express 5 + TypeScript (tsx), Postgres
 web/      React 19 + Vite + TypeScript, hash-routed, no UI framework
 ```
 
-The week maths, in one line each: performance = end value − start value − net flows; hold value = start balances at end prices; market effect = hold − start; trading effect = performance − market effect; swap cost = Σ(value in − value out). The identity gap is asserted to be about zero for every week.
+The week maths, in one line each: performance = end value − start value − net flows; hold value = start balances at end prices; market effect = hold − start, plus the price movement of tokens sent in or out during the week; trading effect = performance − market effect (zero in a week with no swaps); swap cost = Σ(value in − value out), counted only when both sides are priced at the moment of the trade. The identity gap is asserted to be about zero for every week.
 
 ## Privacy
 

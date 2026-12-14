@@ -179,3 +179,23 @@ describe("a token sold out of during the week", () => {
   });
 });
 
+describe("tokens sent in or out during the week", () => {
+  const snap = (ts: number, balance: number, priceUsd: number) => ({ ts, holdings: [{ token: "X", balance, priceUsd }] });
+
+  it("counts their price movement as the market, never as a trade", () => {
+    // received 100 at $1, did nothing, price ended at $0.60
+    const w = computeWeek({ start: snap(0, 0, 1), end: snap(7, 100, 0.6), flows: [{ ts: 2, tx: "in", token: "X", amount: 100, usd: 100, direction: "in" }], swaps: [] });
+    expect(w.performanceUsd).toBeCloseTo(-40);
+    expect(w.marketEffectUsd).toBeCloseTo(-40);
+    expect(w.tradingEffectNetUsd).toBeCloseTo(0);
+  });
+
+  it("does not blame a trade for what happened to a token after it was sent away", () => {
+    // held 100 at $1, sent 50 away at $1, then the price doubled
+    const w = computeWeek({ start: snap(0, 100, 1), end: snap(7, 50, 2), flows: [{ ts: 2, tx: "out", token: "X", amount: 50, usd: 50, direction: "out" }], swaps: [] });
+    expect(w.performanceUsd).toBeCloseTo(50);
+    expect(w.marketEffectUsd).toBeCloseTo(50);
+    expect(w.tradingEffectNetUsd).toBeCloseTo(0);
+  });
+});
+

@@ -14,7 +14,8 @@ export interface WeekResult {
   outflowsUsd: number;
   performanceUsd: number; // V1 - V0 - (in - out)
   holdValueUsd: number; // H: start balances at end prices
-  marketEffectUsd: number; // H - V0
+  /** price movement: H - V0, plus what money sent in or out during the week moved in price */
+  marketEffectUsd: number;
   tradingEffectNetUsd: number; // V1 - netFlows - H
   executionCostUsd: number; // sum(inUsd - outUsd) over priced swaps
   tradingEffectBeforeCostsUsd: number; // net + costs
@@ -96,6 +97,8 @@ export function computeWeek(input: WeekInput): WeekResult {
 
   let inflows = 0;
   let outflows = 0;
+  // what H leaves out: price movement on tokens that arrived or left during the week, from that moment to the end
+  let flowDrift = 0;
   let excludedFlows = 0;
   const flowTxs: string[] = [];
   for (const f of input.flows) {
@@ -104,8 +107,11 @@ export function computeWeek(input: WeekInput): WeekResult {
       excludedFlows++;
       continue;
     }
-    if (f.direction === "in") inflows += f.usd;
+    const sign = f.direction === "in" ? 1 : -1;
+    if (sign > 0) inflows += f.usd;
     else outflows += f.usd;
+    const endPrice = s1.get(t)?.price;
+    if (endPrice != null) flowDrift += sign * (f.amount * endPrice - f.usd);
     flowTxs.push(f.tx);
   }
 
@@ -123,8 +129,9 @@ export function computeWeek(input: WeekInput): WeekResult {
 
   const net = inflows - outflows;
   const performance = v1 - v0 - net;
-  const market = hold - v0;
-  const trading = v1 - net - hold;
+  // a token that was sent in and then fell is the market's doing, not a trade's: with no swaps, trading is zero
+  const market = hold - v0 + flowDrift;
+  const trading = performance - market;
 
   return {
     startValueUsd: v0,

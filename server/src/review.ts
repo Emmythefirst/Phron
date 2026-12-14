@@ -19,6 +19,8 @@ import { ATTRIBUTION } from "./attribution.ts";
 
 const DAY = 86400;
 const MIN_FLOW_EVENT_USD = 5;
+/** Tokens given a price history, one request each. A token left out is left out of the week's money, so this is generous. */
+const MAX_PRICED = 200;
 
 async function mapLimit<T, R>(items: T[], limit: number, fn: (t: T) => Promise<R>): Promise<R[]> {
   const out: R[] = new Array(items.length);
@@ -159,10 +161,10 @@ export async function buildReview(address: string, opts: ReviewOptions = {}): Pr
       ...[...activity].sort((a, b) => b[1] - a[1]).map(([t]) => t),
       ...held.map((h) => h.token),
     ]),
-  ].slice(0, 40);
+  ].slice(0, MAX_PRICED);
   const closes = new Map<string, DailyCloses>();
   await mapLimit(universe, 6, async (t) => void closes.set(t, await dailyCloses(t)));
-  if (universe.length >= 40) notes.push("Only the 40 most relevant tokens were priced historically.");
+  if (universe.length >= MAX_PRICED) notes.push(`Only the ${MAX_PRICED} most relevant tokens were priced historically.`);
 
   const swaps: Swap[] = swapsFrom(td.legs, tr.transfers, (t, ts) => {
     if (kindOf(t) === "stable") return 1;

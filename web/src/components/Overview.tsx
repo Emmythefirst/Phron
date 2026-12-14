@@ -86,7 +86,7 @@ export function Tiles({ r, week, streak, best }: { r: Review; week: Week; streak
         <a className="bc tile in" style={{ ["--i" as string]: 3 }} href="#/digest">
           <span className="bc-title">Your trades, in hindsight</span>
           <span className="tile-v num" style={{ color: tone(trading) }}>{signed(trading)}</span>
-          <span className="bc-note">before costs. Changing nothing: {x.marketEffectUsd < 0 ? MINUS : "+"}{usd(Math.abs(x.marketEffectUsd), { cents: true })}</span>
+          <span className="bc-note">before costs. Price alone: {x.marketEffectUsd < 0 ? MINUS : "+"}{usd(Math.abs(x.marketEffectUsd), { cents: true })}</span>
         </a>
       ) : (
         <div className="bc tile in" style={{ ["--i" as string]: 3 }}>

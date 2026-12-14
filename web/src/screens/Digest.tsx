@@ -99,7 +99,7 @@ function View({ r, week }: { r: Review; week?: number }) {
         <p className="cap" style={{ margin: "2px 0 8px" }}>What would have happened if you had made no trades. This looks back, so it is not a forecast or a verdict.</p>
         <div className="panel">
           {[
-            { k: "If you had changed nothing", v: x.marketEffectUsd, b: false },
+            { k: "If you had made no trades", v: x.marketEffectUsd, b: false },
             { k: "Your trades, before costs", v: x.tradingEffectBeforeCostsUsd, b: false },
             { k: "Swap costs", v: -x.executionCostUsd, b: false },
             { k: "Net result", v: x.performanceUsd, b: true },

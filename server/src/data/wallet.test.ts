@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { collapseSwaps, swapsFrom, withoutWraps, wrappedSolAccount, isWrapAccount, ParsedInstructions, TradeLeg, Transfer } from "./wallet.ts";
 
 const SOL = "So11111111111111111111111111111111111111112";
+const USDC_MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
 const leg = (o: Partial<TradeLeg>): TradeLeg => ({
   ts: 100, tx: "tx1", fromToken: SOL, toToken: "X", fromAmount: 1, toAmount: 100, fromPriceUsd: 60, toPriceUsd: 0.6, ...o,
 });
@@ -33,15 +34,14 @@ describe("collapseSwaps", () => {
 
 describe("swapsFrom", () => {
   const move = (direction: "in" | "out", token: string, amount: number): Transfer => ({ ts: 100, tx: "tx1", direction, token, amount });
-  const prices: Record<string, number> = { USDC: 1 };
-  const priceAt = (t: string) => prices[t] ?? null;
+  const priceAt = () => null;
 
   it("reports what the wallet paid when the trade list names only the second hop of a route", () => {
     // 50 USDC -> SOL -> X, listed as SOL -> X; 0.95 of the USDC is the app's fee, plus a little SOL in tips
     const legs = [leg({ fromAmount: 0.82, toAmount: 1000, fromPriceUsd: 57, toPriceUsd: 0.0468 })];
-    const moves = [move("out", "USDC", 0.95), move("out", "USDC", 49.05), move("in", SOL, 0.82), move("out", SOL, 0.8207), move("in", "X", 1000)];
+    const moves = [move("out", USDC_MINT, 0.95), move("out", USDC_MINT, 49.05), move("in", SOL, 0.82), move("out", SOL, 0.8207), move("in", "X", 1000)];
     const [s] = swapsFrom(legs, moves, priceAt);
-    expect(s).toMatchObject({ tokenIn: "USDC", tokenOut: "X", amountOut: 1000 });
+    expect(s).toMatchObject({ tokenIn: USDC_MINT, tokenOut: "X", amountOut: 1000 });
     expect(s.amountIn).toBeCloseTo(50);
     expect(s.inUsd).toBeCloseTo(50);
     expect(s.outUsd).toBeCloseTo(46.8);
@@ -50,6 +50,14 @@ describe("swapsFrom", () => {
   it("keeps the trade list when the transfers do not show both sides", () => {
     const [s] = swapsFrom([leg({})], [move("in", "X", 100)], priceAt);
     expect(s).toMatchObject({ tokenIn: SOL, tokenOut: "X", amountIn: 1, inUsd: 60 });
+  });
+
+  it("does not call a price move a swap cost when one side has no price at the fill", () => {
+    // 661 USDC for X, and the only price for X is that evening's close, far lower
+    const [s] = swapsFrom([leg({ fromToken: USDC_MINT, toToken: SOL, fromAmount: 658, toAmount: 11, fromPriceUsd: 1, toPriceUsd: 57 })],
+      [move("out", USDC_MINT, 661), move("in", "X", 1000)], (t) => (t === "X" ? 0.15 : null));
+    expect(s.inUsd).toBeCloseTo(661);
+    expect(s.outUsd).toBeCloseTo(661);
   });
 });
 
