@@ -347,7 +347,7 @@ export default function Landing() {
             <div className="brand"><Logo />Phron</div>
             <nav aria-label="Page"><a href="#/" onClick={jump("how")}>How it works</a><a href="#/" onClick={jump("limits")}>What it leaves out</a><a href="#/" onClick={jump("faq")}>Questions</a></nav>
             <div className="ln-actions">
-              <button className="btn btn-inv btn-sm2 auto" onClick={primary}>{address ? "Open my check-up" : "Check your wallet"}</button>
+              <button className="btn btn-inv btn-sm2 auto" onClick={primary}>{address ? "See my week" : "Check your wallet"}</button>
             </div>
           </div>
         </div>
@@ -363,7 +363,7 @@ export default function Landing() {
             </h1>
             <p className="lede in" style={{ ["--i" as string]: 4 }}>Paste a Solana address. Phron shows what moved your money, then checks your wallet against limits you set. One calm review a week.</p>
             <div className="in actions" style={{ ["--i" as string]: 5 }}>
-              <button className="btn btn-primary btn-lg auto" onClick={primary}>{address ? "Open my check-up" : "Check your wallet"}</button>
+              <button className="btn btn-primary btn-lg auto" onClick={primary}>{address ? "See my week" : "Check your wallet"}</button>
             </div>
             <p className="note-line in" style={{ ["--i" as string]: 6 }}>Phron reads public data. You sign only to save rules or to swap.</p>
           </div>
@@ -415,7 +415,7 @@ export default function Landing() {
           <div className="cta-side">
             <p>See your rings, your review and what each fix would cost. Nothing moves unless you approve it.</p>
             <div className="actions">
-              <button className="btn btn-lg auto cta-w" onClick={primary}>{address ? "Open my check-up" : "Check your wallet"}</button>
+              <button className="btn btn-lg auto cta-w" onClick={primary}>{address ? "See my week" : "Check your wallet"}</button>
             </div>
           </div>
         </div>
