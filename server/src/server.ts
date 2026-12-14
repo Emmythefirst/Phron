@@ -45,7 +45,7 @@ function limit(max: number) {
 // ---- review cache (rules or saved checks change => cache is dropped for that wallet) ----
 const cache = new Map<string, { at: number; v: Review }>();
 const inflight = new Map<string, Promise<Review>>();
-const TTL = 5 * 60 * 1000;
+const TTL = 2 * 60 * 1000; // short, so a swap just made shows up soon; a wallet is re-read at most this often
 // counts how often a wallet's cache was dropped, so a review that was already running when the rules changed is not kept
 const dropped = new Map<string, number>();
 function dropCache(address: string) {

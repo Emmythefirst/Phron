@@ -1,5 +1,7 @@
+import { PublicKey } from "@solana/web3.js";
 import { cgGet } from "./client.ts";
-import { Holding, Swap, normMint } from "../engine/types.ts";
+import { resilientFetch } from "./net.ts";
+import { Holding, NATIVE_SOL, SOL_MINT, Swap, normMint } from "../engine/types.ts";
 
 const DAY = 86400;
 const WINDOW = 29 * DAY; // CoinGecko max is 30 days; stay under it
@@ -98,17 +100,117 @@ async function fetchRange(kind: "trades" | "transfers", address: string, from: n
 
 export async function fetchTransfers(address: string, from: number, to: number) {
   const { rows, truncated } = await fetchRange("transfers", address, from, to);
-  const out: Transfer[] = [];
+  const out: (Transfer & { other?: string })[] = [];
   for (const r of rows) {
     const a = r.attributes;
     const amount = num(a.amount);
     if (amount == null || amount === 0) continue;
     out.push({
-      ts: unix(a.block_timestamp), tx: a.tx_hash, token: normMint(a.token_address),
+      ts: unix(a.block_timestamp), tx: a.tx_hash, token: a.token_address,
       amount: Math.abs(amount), direction: a.direction, symbol: a.symbol,
+      other: a.direction === "out" ? a.to_address : a.from_address,
     });
   }
-  return { transfers: out, truncated };
+  const kept = await dropWraps(out, address);
+  return { transfers: kept.map(({ other: _, ...t }) => ({ ...t, token: normMint(t.token) })), truncated };
+}
+
+/** what a wrap may carry on top of what is paid out of it: the rent of the temporary account */
+const WRAP_SPARE = 0.003;
+const TOKEN_PROGRAM = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA";
+const ASSOCIATED_PROGRAM = "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL";
+
+/** The wallet's own wrapped-SOL account. Its address follows from the wallet's, so it can be worked out, not guessed. */
+export async function wrappedSolAccount(owner: string): Promise<string> {
+  const seeds = [new PublicKey(owner).toBytes(), new PublicKey(TOKEN_PROGRAM).toBytes(), new PublicKey(SOL_MINT).toBytes()];
+  return (await PublicKey.findProgramAddress(seeds, new PublicKey(ASSOCIATED_PROGRAM)))[0].toBase58();
+}
+
+type Row = { tx: string; direction: string; token: string; amount: number; other?: string };
+
+/**
+ * Buying with SOL wraps it first. CoinGecko lists the SOL moved into a wrapped-SOL account of the wallet's and then the
+ * wrapped SOL paid out of it, which is the same money twice. The same happens in reverse on the way in. These are the
+ * plain-SOL rows that could be that move: same transaction and direction, and just enough to cover the wrapped rows.
+ */
+export function wrapCandidates<T extends Row>(rows: T[]): T[] {
+  const wrapped = new Map<string, number>();
+  for (const r of rows) if (r.token === SOL_MINT) wrapped.set(`${r.tx} ${r.direction}`, (wrapped.get(`${r.tx} ${r.direction}`) ?? 0) + r.amount);
+  return rows.filter((r) => {
+    const sum = wrapped.get(`${r.tx} ${r.direction}`);
+    return r.token === NATIVE_SOL && sum != null && r.amount >= sum - 1e-9 && r.amount <= sum + WRAP_SPARE;
+  });
+}
+
+/**
+ * Drops one such row per transaction and direction, and only when its other side is an account of the wallet's own:
+ * SOL sent to anyone else is never touched, whatever its amount.
+ */
+export function withoutWraps<T extends Row>(rows: T[], isOwn: (tx: string, account: string) => boolean): T[] {
+  const dropped = new Map<string, T>();
+  for (const r of wrapCandidates(rows)) {
+    const key = `${r.tx} ${r.direction}`;
+    if (!dropped.has(key) && r.other && isOwn(r.tx, r.other)) dropped.set(key, r);
+  }
+  const gone = new Set(dropped.values());
+  return rows.filter((r) => !gone.has(r));
+}
+
+/** The parts of a parsed transaction needed to tell what an account was. */
+export interface ParsedInstructions {
+  transaction: { message: { instructions: { parsed?: any }[] } };
+  meta?: { innerInstructions?: { instructions: { parsed?: any }[] }[] | null } | null;
+}
+
+/** True when the transaction shows `account` was a wrapped-SOL account of `owner`: set up for them, or closed back to them. */
+export function isWrapAccount(tx: ParsedInstructions, account: string, owner: string): boolean {
+  const all = [...tx.transaction.message.instructions, ...(tx.meta?.innerInstructions ?? []).flatMap((i) => i.instructions)];
+  return all.some((i) => {
+    const type = i.parsed?.type, info = i.parsed?.info;
+    if (!info || info.account !== account) return false;
+    if (typeof type === "string" && type.startsWith("initializeAccount")) return info.owner === owner && info.mint === SOL_MINT;
+    return type === "closeAccount" && info.destination === owner && info.owner === owner;
+  });
+}
+
+const proven = new Map<string, boolean>(); // "tx account owner" -> what the chain said; a transaction never changes
+const MAX_LOOKUPS = 10;
+
+/** Asks Solana about one transaction. A failed request proves nothing and is not remembered. */
+async function wrapOnChain(tx: string, account: string, owner: string): Promise<boolean> {
+  const key = `${tx} ${account} ${owner}`;
+  const hit = proven.get(key);
+  if (hit !== undefined) return hit;
+  try {
+    const res = await resilientFetch(process.env.SOLANA_RPC_URL ?? "https://api.mainnet-beta.solana.com", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "getTransaction", params: [tx, { encoding: "jsonParsed", maxSupportedTransactionVersion: 1, commitment: "confirmed" }] }),
+      signal: AbortSignal.timeout(8000),
+    });
+    const found = ((await res.json()) as { result?: ParsedInstructions | null }).result;
+    if (!found) return false;
+    const yes = isWrapAccount(found, account, owner);
+    proven.set(key, yes);
+    return yes;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Removes the double-listed SOL. The wallet's usual wrapped-SOL account is known from its address; anything else that
+ * looks like a wrap (some apps use a throwaway account) is checked against the transaction on the chain.
+ */
+async function dropWraps<T extends Row>(rows: T[], owner: string): Promise<T[]> {
+  const candidates = wrapCandidates(rows);
+  if (candidates.length === 0) return rows;
+  const usual = await wrappedSolAccount(owner);
+  const settled = new Set(candidates.filter((r) => r.other === usual).map((r) => `${r.tx} ${r.direction}`));
+  const doubtful = candidates.filter((r) => r.other && r.other !== usual && !settled.has(`${r.tx} ${r.direction}`)).slice(0, MAX_LOOKUPS);
+  const checked = new Set<string>();
+  for (const r of doubtful) if (await wrapOnChain(r.tx, r.other!, owner)) checked.add(`${r.tx} ${r.other}`);
+  return withoutWraps(rows, (tx, account) => account === usual || checked.has(`${tx} ${account}`));
 }
 
 export async function fetchTrades(address: string, from: number, to: number) {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { collapseSwaps, swapsFrom, TradeLeg, Transfer } from "./wallet.ts";
+import { collapseSwaps, swapsFrom, withoutWraps, wrappedSolAccount, isWrapAccount, ParsedInstructions, TradeLeg, Transfer } from "./wallet.ts";
 
 const SOL = "So11111111111111111111111111111111111111112";
 const leg = (o: Partial<TradeLeg>): TradeLeg => ({
@@ -50,6 +50,42 @@ describe("swapsFrom", () => {
   it("keeps the trade list when the transfers do not show both sides", () => {
     const [s] = swapsFrom([leg({})], [move("in", "X", 100)], priceAt);
     expect(s).toMatchObject({ tokenIn: SOL, tokenOut: "X", amountIn: 1, inUsd: 60 });
+  });
+});
+
+describe("withoutWraps", () => {
+  const NATIVE = "11111111111111111111111111111111";
+  const OWN = "EbMJn-the-wallet's-wrapped-SOL-account";
+  const row = (direction: "in" | "out", token: string, amount: number, other = "someone", tx = "buy") => ({ tx, direction, token, amount, other });
+
+  it("counts SOL once when it was wrapped to be spent (rows as CoinGecko gave them for a real buy)", () => {
+    const rows = [row("out", NATIVE, 0.000006), row("out", SOL, 0.0008075), row("in", "WIF", 47.882299), row("out", SOL, 0.0941925), row("out", NATIVE, 0.095, OWN)];
+    const spent = withoutWraps(rows, (_, a) => a === OWN).filter((r) => r.direction === "out").reduce((n, r) => n + r.amount, 0);
+    expect(spent).toBeCloseTo(0.095006, 9);
+  });
+
+  it("never drops SOL sent to anyone else, even in the same amount as the wrapped SOL", () => {
+    const rows = [row("out", NATIVE, 1, "a-friend"), row("out", SOL, 1, "a-pool")];
+    expect(withoutWraps(rows, (_, a) => a === OWN)).toHaveLength(2);
+  });
+
+  it("works out the wallet's own wrapped-SOL account (checked against a real transaction)", async () => {
+    expect((await wrappedSolAccount("6RLAFxADqA74R1JKBp4Nc1sJEZuyPLCpTT9JRvpaWAWE")).startsWith("EbMJn")).toBe(true);
+  });
+});
+
+describe("isWrapAccount", () => {
+  const tx = (...parsed: object[]) => ({ transaction: { message: { instructions: [] } }, meta: { innerInstructions: [{ instructions: parsed.map((p) => ({ parsed: p })) }] } }) as ParsedInstructions;
+
+  it("recognises a throwaway account set up for the wallet, or closed back to it", () => {
+    expect(isWrapAccount(tx({ type: "initializeAccount3", info: { account: "TEMP", owner: "ME", mint: SOL } }), "TEMP", "ME")).toBe(true);
+    expect(isWrapAccount(tx({ type: "closeAccount", info: { account: "TEMP", destination: "ME", owner: "ME" } }), "TEMP", "ME")).toBe(true);
+  });
+
+  it("does not take a friend's wallet, or someone else's account, for one", () => {
+    expect(isWrapAccount(tx({ type: "transfer", info: { source: "ME", destination: "FRIEND", lamports: 1 } }), "FRIEND", "ME")).toBe(false);
+    expect(isWrapAccount(tx({ type: "initializeAccount3", info: { account: "TEMP", owner: "THEM", mint: SOL } }), "TEMP", "ME")).toBe(false);
+    expect(isWrapAccount(tx({ type: "initializeAccount3", info: { account: "TEMP", owner: "ME", mint: "OTHER" } }), "TEMP", "ME")).toBe(false);
   });
 });
 
