@@ -53,7 +53,7 @@ function View({ r }: { r: Review }) {
   const test = () => run("test", async (t) => {
     if (!saved) throw new Error("Save your email first.");
     const res = await api.sendTestEmail(address!, t);
-    say(res.status === "sent" ? `Sample email sent to ${saved}.` : res.status === "dry_run" ? "Email is in test mode: stored, not sent." : "The email could not be sent. Try again.");
+    say(res.status === "sent" ? `Sample email sent to ${saved}.` : res.status === "dry_run" ? "Email is in test mode: stored, not sent." : res.status === "limit" ? "Today's sample limit is reached. Try again tomorrow." : "The email could not be sent. Try again.");
   });
   return (
     <>

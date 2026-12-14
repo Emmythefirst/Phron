@@ -36,8 +36,54 @@ export function alertEmail(lines: string[], appUrl: string, address: string) {
   return { subject, text, html };
 }
 
+type Message = { to: string; subject: string; text: string; html: string };
+
+const post = (url: string, headers: Record<string, string>, body: unknown) =>
+  resilientFetch(url, {
+    method: "POST",
+    headers: { "content-type": "application/json", ...headers },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(20000),
+  });
+
+/** Sends through the Gmail relay (mail-relay.gs) when it is set up, otherwise through Resend. */
+export async function deliver({ to, subject, text, html }: Message): Promise<"sent" | "dry_run" | "failed"> {
+  const { MAIL_RELAY_URL: relay, MAIL_RELAY_SECRET: secret, RESEND_API_KEY: key } = process.env;
+  try {
+    if (relay && secret) {
+      // Apps Script answers 200 even when it refuses, so the body says whether it sent
+      const res = await post(relay, {}, { secret, to, subject, text, html });
+      const out = (await res.json()) as { ok?: boolean; error?: string };
+      if (out.ok !== true) console.error("mail relay refused", out.error);
+      return out.ok === true ? "sent" : "failed";
+    }
+    if (!key) return "dry_run";
+    const res = await post("https://api.resend.com/emails", { authorization: `Bearer ${key}` }, { from: FROM(), to: [to], subject, text, html });
+    return res.ok ? "sent" : "failed";
+  } catch (e) {
+    console.error("mail send failed", e instanceof Error ? e.message : e);
+    return "failed";
+  }
+}
+
+// A sample goes to whatever address was typed, so cap them: one a day per address, and a ceiling
+// that leaves room in the sender's daily quota for the real emails. Kept in memory on purpose:
+// deleting a wallet's data must not reset it, and nothing about the address is stored.
+const SAMPLES_PER_DAY = 40;
+let sampleDay = "";
+const sampled = new Set<string>();
+
+export function takeSample(to: string, day: string): boolean {
+  if (day !== sampleDay) { sampleDay = day; sampled.clear(); }
+  const k = to.toLowerCase();
+  if (sampled.has(k) || sampled.size >= SAMPLES_PER_DAY) return false;
+  sampled.add(k);
+  return true;
+}
+export const releaseSample = (to: string) => void sampled.delete(to.toLowerCase());
+
 /**
- * Queue (once per wallet, kind and UTC day) and send. Without RESEND_API_KEY the message is kept as 'dry_run'
+ * Queue (once per wallet, kind and UTC day) and send. With no sender set up the message is kept as 'dry_run'
  * so the flow can be demonstrated and inspected without sending real mail.
  */
 export async function queueAndSend(opts: {
@@ -50,21 +96,7 @@ export async function queueAndSend(opts: {
   );
   if (!ins.rows[0]) return "duplicate"; // at most one per kind per day
   const id = ins.rows[0].id;
-  const key = process.env.RESEND_API_KEY;
-  let status: "sent" | "dry_run" | "failed" = "dry_run";
-  if (key) {
-    try {
-      const res = await resilientFetch("https://api.resend.com/emails", {
-        method: "POST",
-        headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
-        body: JSON.stringify({ from: FROM(), to: [opts.to], subject: opts.subject, text: opts.text, html: opts.html }),
-        signal: AbortSignal.timeout(15000),
-      });
-      status = res.ok ? "sent" : "failed";
-    } catch {
-      status = "failed";
-    }
-  }
+  const status = await deliver(opts);
   await db().query("UPDATE outbox SET status=$2 WHERE id=$1", [id, status]);
   return status;
 }

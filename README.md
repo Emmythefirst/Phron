@@ -84,7 +84,7 @@ docker run -d --name phron-db -e POSTGRES_USER=phron -e POSTGRES_PASSWORD=phron 
 # 2. Configure. The server reads server/.env
 cp .env.example server/.env
 #    then fill in COINGECKO_API_KEY and SESSION_SECRET (any long random string).
-#    ANTHROPIC_API_KEY and RESEND_API_KEY are optional (see below).
+#    ANTHROPIC_API_KEY and the email settings are optional (see below).
 
 # 3. API on http://localhost:8787
 cd server && npm install && npm run dev
@@ -95,7 +95,7 @@ cd web && npm install && npm run dev
 
 For a single process, run `npm run build` in `web/` and then `npm start` in `server/`. The server serves `web/dist` itself.
 
-Without `ANTHROPIC_API_KEY` the weekly summary uses the deterministic template. Without `RESEND_API_KEY` emails are stored in the `outbox` table as dry runs instead of being sent. With Resend's shared sender, mail only reaches the account owner until you verify a domain and set `EMAIL_FROM`.
+Without `ANTHROPIC_API_KEY` the weekly summary uses the deterministic template. Email has two senders. The first needs no domain: [`server/mail-relay.gs`](server/mail-relay.gs) is a small Google Apps Script that sends from a Gmail account (about 100 recipients a day); set `MAIL_RELAY_URL` and `MAIL_RELAY_SECRET`. The second is Resend (`RESEND_API_KEY`), whose shared sender only reaches the account owner until you verify a domain and set `EMAIL_FROM`. With neither set, emails are stored in the `outbox` table as dry runs.
 
 All variables are documented in [`.env.example`](.env.example). **Never commit a real key.** `.env` files are git-ignored.
 
@@ -114,7 +114,7 @@ cd ../web && npm run typecheck
 One service serves both the API and the web app. The `Dockerfile` builds them, and `railway.json` points Railway at it, with `/api/health` as the health check.
 
 1. Create a Railway project from this repository and add a PostgreSQL database to it.
-2. On the app service, set `COINGECKO_API_KEY`, `DATABASE_URL` (reference the database service), `SESSION_SECRET` (a new long random string) and `APP_URL` (the public address). `ANTHROPIC_API_KEY` and `RESEND_API_KEY` are optional.
+2. On the app service, set `COINGECKO_API_KEY`, `DATABASE_URL` (reference the database service), `SESSION_SECRET` (a new long random string) and `APP_URL` (the public address). `ANTHROPIC_API_KEY` and the email settings are optional.
 3. Generate a public domain.
 
 Run a single instance: the daily and weekly jobs run inside the server.
