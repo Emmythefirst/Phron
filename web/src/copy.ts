@@ -138,6 +138,17 @@ export function focusToken(r: Review): Holding | undefined {
   return priced(r).filter((h) => h.kind === "other").sort((a, b) => b.paperUsd - a.paperUsd)[0];
 }
 
+/**
+ * The stablecoin floor as the rules engine judged it: every stablecoin counted together, not the one being looked at.
+ * null when the rule is off.
+ */
+export function stableFloor(r: Review): { share: number; floor: number; kept: boolean; together: boolean } | null {
+  const c = r.today.find((x) => x.rule === "minUsdcPct");
+  if (!c || c.value == null || c.limit == null) return null;
+  const held = priced(r).filter((h) => h.kind === "stable" && h.paperUsd > 0).length;
+  return { share: c.value, floor: c.limit, kept: c.status !== "breach", together: held > 1 };
+}
+
 export function exitFor(h: Holding, fraction: number) {
   return h.exits.find((e) => Math.abs(e.fraction - fraction) < 1e-6);
 }

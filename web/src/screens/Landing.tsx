@@ -228,7 +228,7 @@ function ExitPane() {
         </div>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 12 }}>
           <span className="badge b-ok">Biggest single token: Broken → Kept</span>
-          <span className="badge b-ok">USDC floor: Broken → Kept</span>
+          <span className="badge b-ok">Stablecoin floor: Broken → Kept</span>
         </div>
       </div>
     </div>

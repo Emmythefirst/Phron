@@ -1,7 +1,7 @@
 import { go } from "../router";
 import { Badge, Credit, Disclaimer, Gate, Token, Top } from "../components/ui";
 import { TokenChart } from "../components/TokenChart";
-import { exitFor, holdingOf } from "../copy";
+import { exitFor, holdingOf, stableFloor } from "../copy";
 import { pct, usd } from "../format";
 import { headroom } from "../headroom";
 import type { Holding, Review } from "../types";
@@ -37,8 +37,9 @@ function checks(r: Review, h: Holding): Check[] {
       const set = [m.mintAuthoritySet && "Mint", m.freezeAuthoritySet && "Freeze"].filter(Boolean) as string[];
       out.push({ label: "Mint and freeze authority", value: set.length ? `${set.join(" and ")} set` : "None", badge: set.length ? { tone: "warn", text: "Observed" } : { tone: "ok", text: "Clear" } });
     }
-  } else if (h.kind === "stable" && R.minUsdcPct != null) {
-    out.push({ label: "Share of your wallet", value: pct(h.sharePct), badge: h.sharePct < R.minUsdcPct ? { tone: "bad", text: `Under ${pct(R.minUsdcPct, 0)} floor` } : { tone: "ok", text: `Above ${pct(R.minUsdcPct, 0)} floor` } });
+  } else if (h.kind === "stable") {
+    const f = stableFloor(r);
+    if (f) out.push({ label: f.together ? "All your stablecoins together" : "Share of your wallet", value: pct(f.share), badge: f.kept ? { tone: "ok", text: `Above ${pct(f.floor, 0)} floor` } : { tone: "bad", text: `Under ${pct(f.floor, 0)} floor` } });
   }
   if ((h.priceStaleDays ?? 0) > 7) out.push({ label: "Last trade seen", value: `${h.priceStaleDays} days ago`, badge: { tone: "warn", text: "Stale price" } });
   return out;
@@ -111,7 +112,7 @@ function View({ r, mint }: { r: Review; mint: string }) {
         )}
         {h.kind !== "other" && (
           <h1 className="h1" style={{ marginTop: 24, fontSize: 24, lineHeight: "28px" }}>
-            {h.kind === "stable" ? <>A stablecoin. <span className="dim">Counts toward your USDC floor, not your single-token limit.</span></> : <>SOL. <span className="dim">Not counted toward your single-token limit.</span></>}
+            {h.kind === "stable" ? <>A stablecoin. <span className="dim">Counts toward your stablecoin floor, not your single-token limit.</span></> : <>SOL. <span className="dim">Not counted toward your single-token limit.</span></>}
           </h1>
         )}
 

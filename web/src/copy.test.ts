@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { groupLooks, needsALook, staleSummary, weekAgoText } from "./copy";
+import { groupLooks, needsALook, stableFloor, staleSummary, weekAgoText } from "./copy";
 import type { Review } from "./types";
 
 const hold = (token: string, symbol: string, paperUsd: number, noRoute: boolean) => ({
@@ -62,3 +62,18 @@ describe("staleSummary", () => {
     expect(s.rows[0].name).toBe("BBB");
   });
 });
+
+describe("stableFloor", () => {
+  const stable = (token: string, paperUsd: number) => ({ token, kind: "stable", paperUsd, priceUsd: 1, sharePct: paperUsd });
+  const with_ = (holdings: object[], value: number, status: string) =>
+    ({ now: { holdings }, today: [{ rule: "minUsdcPct", ring: "allocation", status, value, limit: 5 }] }) as unknown as Review;
+
+  it("counts every stablecoin together, so two halves of the floor keep it", () => {
+    expect(stableFloor(with_([stable("usdc", 3), stable("usdt", 3)], 6, "ok"))).toEqual({ share: 6, floor: 5, kept: true, together: true });
+  });
+  it("says so when the floor is broken, and nothing when the rule is off", () => {
+    expect(stableFloor(with_([stable("usdc", 1)], 1, "breach"))).toMatchObject({ kept: false, together: false });
+    expect(stableFloor({ now: { holdings: [] }, today: [] } as unknown as Review)).toBeNull();
+  });
+});
+
