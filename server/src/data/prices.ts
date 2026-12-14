@@ -76,6 +76,50 @@ export function priceAtTs(c: DailyCloses, ts: number): number | null {
   return latestAtOrBefore(c, dayStart(ts))?.price ?? null;
 }
 
+/** The chart point closest to `ts`. */
+export function nearestPrice(points: [number, number][], ts: number): number | null {
+  let best: { gap: number; price: number } | null = null;
+  for (const [ms, price] of points) {
+    const gap = Math.abs(Number(ms) / 1000 - ts);
+    if (Number(price) > 0 && (!best || gap < best.gap)) best = { gap, price: Number(price) };
+  }
+  return best?.price ?? null;
+}
+
+// a past minute's price never changes, so it is only asked for once
+const moments = new Map<string, number>();
+export const momentKey = (token: string, ts: number) => `${token}:${Math.floor(ts / 60)}`;
+
+/**
+ * The price at the minute something happened: SOL from its market chart, other tokens from the last one-minute candle
+ * of their pool. null when that cannot be had, and the caller falls back to the day's price.
+ */
+export async function priceAtMoment(token: string, ts: number): Promise<number | null> {
+  const key = momentKey(token, ts);
+  const hit = moments.get(key);
+  if (hit != null) return hit;
+  let price: number | null = null;
+  try {
+    if (token === SOL_MINT) {
+      const r = await cgGet("/coins/solana/market_chart/range", { vs_currency: "usd", from: ts - 3 * 3600, to: ts + 3600 });
+      price = nearestPrice(r.prices ?? [], ts);
+    } else {
+      const r = await cgGet(`/onchain/networks/solana/tokens/${token}/ohlcv/minute`, {
+        aggregate: 1, limit: 1, before_timestamp: ts + 1, currency: "usd", include_inactive_source: true,
+      });
+      const close = Number(r.data?.attributes?.ohlcv_list?.[0]?.[4]);
+      price = Number.isFinite(close) && close > 0 ? close : null;
+    }
+  } catch {
+    return null;
+  }
+  if (price != null) {
+    if (moments.size >= 5000) moments.clear();
+    moments.set(key, price);
+  }
+  return price;
+}
+
 /** Days since the token last traded, per the latest candle. null = no candles at all. */
 export function staleDays(c: DailyCloses, nowTs: number): number | null {
   const last = latestAtOrBefore(c, nowTs);

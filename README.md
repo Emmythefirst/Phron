@@ -51,6 +51,7 @@ Phron runs on the CoinGecko **Pro API** (Analyst plan, `https://pro-api.coingeck
 | `GET /onchain/networks/solana/wallets/{address}/transfers` | Deposits and withdrawals, so they are not counted as performance. Also used to rebuild past balances (balances are current-only, so Phron replays transfers backward from today to each UTC midnight). |
 | `GET /onchain/networks/solana/wallets/{address}/trades` | Which transactions were swaps, and the price of each token at the fill. The amounts come from the transfers of the same transaction, which include every hop and app fee. |
 | `GET /onchain/networks/solana/tokens/{mint}/ohlcv/day` | Daily closes for weekly start and end values. Uses `include_inactive_source=true` so tokens whose pools have gone quiet still get their last known price. |
+| `GET /onchain/networks/solana/tokens/{mint}/ohlcv/minute` and `GET /coins/solana/market_chart/range` | The price at the minute money was sent in or out, so a day's price is not read as a gain or a loss. |
 | `GET /onchain/networks/solana/tokens/{mint}/info` | Top-10 holder share, holder count, mint and freeze authority, for the Exposure ring. |
 | `GET /onchain/networks/solana/tokens/{mint}/pools` | Pool creation time, for token age. |
 | `GET /simple/price` | The USDC rate, so values can be shown in another currency. |

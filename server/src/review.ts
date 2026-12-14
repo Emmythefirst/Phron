@@ -10,7 +10,7 @@ import { evaluateHabits } from "./engine/rules.ts";
 import { Cause, Move, breakRuns, causeOfBreak } from "./engine/cause.ts";
 import { MIN_RULES, RuleVersion, factsFromSaved, rulesOn } from "./engine/ruleDates.ts";
 import { fetchBalances, fetchTrades, fetchTransfers, swapsFrom, Transfer } from "./data/wallet.ts";
-import { DailyCloses, STALE_AFTER_DAYS, dailyCloses, dayStart, lastClose, priceAtMidnight, priceAtTs, solHistory, solSparkline, sparkline, staleDays, priceHistory, PricePoint, changeSinceClose, solChangeSinceClose } from "./data/prices.ts";
+import { DailyCloses, STALE_AFTER_DAYS, dailyCloses, dayStart, lastClose, momentKey, priceAtMidnight, priceAtMoment, priceAtTs, solHistory, solSparkline, sparkline, staleDays, priceHistory, PricePoint, changeSinceClose, solChangeSinceClose } from "./data/prices.ts";
 import { tokenImages } from "./data/tokenMeta.ts";
 import { ExitQuote, exitQuote } from "./data/jupiter.ts";
 import { TokenIndicators, tokenIndicators } from "./data/tokenFacts.ts";
@@ -20,6 +20,8 @@ import { ATTRIBUTION } from "./attribution.ts";
 const DAY = 86400;
 const MIN_FLOW_EVENT_USD = 5;
 /** Tokens given a price history, one request each. A token left out is left out of the week's money, so this is generous. */
+const MAX_MOMENTS = 100; // transfers priced at the minute they moved: one request each, kept after the first time
+const MIN_MOMENT_USD = 0.5;
 const MAX_PRICED = 200;
 
 async function mapLimit<T, R>(items: T[], limit: number, fn: (t: T) => Promise<R>): Promise<R[]> {
@@ -198,6 +200,34 @@ export async function buildReview(address: string, opts: ReviewOptions = {}): Pr
   const snapCache = new Map<number, Snapshot>();
   const snap = (mid: number) => snapCache.get(mid) ?? (snapCache.set(mid, snapshotAt(mid)), snapCache.get(mid)!);
 
+  // Money sent in or out is valued at the minute it moved. A day's price can be far from it, and the difference would
+  // read as a gain or a loss. The newest week is looked up first, then by size; anything left uses the day's price.
+  const weekStart = lastMid - 6 * DAY;
+  const since = weekStart - (nWeeks - 1) * 7 * DAY;
+  const toPrice = tr.transfers
+    .filter((t) => t.ts > since && !swapTxs.has(t.tx) && kindOf(t.token) !== "stable")
+    .map((t) => {
+      const c = closes.get(t.token);
+      // the higher of the two daily prices, so a token that collapsed that day is not passed over as dust
+      const usd = c ? t.amount * Math.max(priceAtTs(c, t.ts) ?? 0, priceAtMidnight(c, dayStart(t.ts)) ?? 0) : 0;
+      return { t, usd };
+    })
+    .filter((x) => x.usd >= MIN_MOMENT_USD)
+    .sort((a, b) => Number(b.t.ts > weekStart) - Number(a.t.ts > weekStart) || b.usd - a.usd);
+  const wanted = [...new Map(toPrice.map(({ t }) => [momentKey(t.token, t.ts), t])).values()];
+  const moment = new Map<string, number>();
+  await mapLimit(wanted.slice(0, MAX_MOMENTS), 6, async (t) => {
+    const p = await priceAtMoment(t.token, t.ts);
+    if (p != null) moment.set(momentKey(t.token, t.ts), p);
+  });
+  if (wanted.length > MAX_MOMENTS) notes.push(`Only ${MAX_MOMENTS} transfers, the newest and largest first, are valued at the minute they moved; the rest use that day's price.`);
+  /** What one unit was worth when this transfer happened; null when the token has no price history. */
+  const priceOfMove = (t: Transfer) => {
+    const c = closes.get(t.token);
+    const day = c ? priceAtTs(c, t.ts) : null;
+    return day == null ? null : moment.get(momentKey(t.token, t.ts)) ?? day;
+  };
+
   // Weekly attribution, oldest first. The newest week is the last seven calendar days up to now, the same days the rings
   // show; older weeks sit end to end before it. Its end only prices tokens that have a history to compare with.
   const liveSnap: Snapshot = { ts: now, holdings: bal.holdings.map((h) => ({ ...h })) };
@@ -205,7 +235,6 @@ export async function buildReview(address: string, opts: ReviewOptions = {}): Pr
   const soldOut = rebuildSnapshot(now, bal.holdings, tr.transfers, (t) => { const c = closes.get(t); return c ? lastClose(c, now) : null; })
     .holdings.filter((h) => !bal.holdings.some((x) => x.token === h.token));
   const liveEnd: Snapshot = { ts: now, holdings: [...liveSnap.holdings.map((h) => (closes.get(h.token)?.size ? h : { ...h, priceUsd: null })), ...soldOut] };
-  const weekStart = lastMid - 6 * DAY;
   const weeks: WeekView[] = [];
   for (let k = nWeeks - 1; k >= 0; k--) {
     const t0 = weekStart - k * 7 * DAY;
@@ -213,8 +242,7 @@ export async function buildReview(address: string, opts: ReviewOptions = {}): Pr
     const flows: Flow[] = tr.transfers
       .filter((t) => t.ts > t0 && t.ts <= t1 && !swapTxs.has(t.tx))
       .map((t) => {
-        const c = closes.get(t.token);
-        const p = c ? priceAtTs(c, t.ts) : null;
+        const p = priceOfMove(t);
         return { ts: t.ts, tx: t.tx, token: t.token, amount: t.amount, usd: p == null ? null : p * t.amount, direction: t.direction };
       });
     const wSwaps = swaps.filter((s) => s.ts > t0 && s.ts <= t1);
@@ -414,8 +442,7 @@ export async function buildReview(address: string, opts: ReviewOptions = {}): Pr
   }
   for (const t of tr.transfers) {
     if (swapTxs.has(t.tx)) continue;
-    const c = closes.get(t.token);
-    const p = c ? priceAtTs(c, t.ts) : null;
+    const p = priceOfMove(t);
     if (p == null || p * t.amount < MIN_FLOW_EVENT_USD) continue;
     events.push({
       ts: t.ts, type: t.direction === "in" ? "deposit" : "withdrawal", token: t.token, symbol: symbols.get(t.token) ?? null,
@@ -427,7 +454,7 @@ export async function buildReview(address: string, opts: ReviewOptions = {}): Pr
 
   notes.push(
     "Balances are current-only at the data source, so past weeks are reconstructed by replaying transfers backward (native SOL network fees are not replayed).",
-    "Past prices are the daily close at UTC midnight (last known price when a token has stopped trading); stablecoins are valued at $1 in history. Transfers are valued at the day's close and are estimates.",
+    "Past prices are the daily close at UTC midnight (last known price when a token has stopped trading); stablecoins are valued at $1 in history. Money sent in or out is valued at the price when it moved, and is an estimate.",
     "Weekly figures cover tokens that can be priced; tokens without a price are listed and excluded. Hold-versus-trade comparisons are hindsight and use end-of-week prices.",
     "Holder concentration and exit cost are only known for days since your first saved check; earlier days show those rules as unknown.",
   );
