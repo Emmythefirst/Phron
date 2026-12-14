@@ -383,3 +383,10 @@ a.tile{transition:translate 160ms var(--out)}
 
 .bento .ringrow{gap:16px;flex-wrap:nowrap}
 .bento .ringsvg,.bento .ring3d,.bento .ring3d .orb3d{width:148px!important;height:148px!important}
+
+/* Rows inside a hint wrapper keep the list's dividers. */
+.panel>div+div>.row:first-child{border-top:1px solid var(--line)}
+.rulehint{position:fixed;z-index:70;width:320px;max-width:calc(100vw - 24px);padding:12px 14px;border-radius:12px;background:var(--card);border:1px solid var(--line2);box-shadow:0 16px 40px -16px rgb(0 0 0 / .35);animation:fade 160ms var(--out);pointer-events:none}
+.rulehint.above{translate:0 -100%}
+.rulehint b{display:block;font-size:13px;line-height:18px;font-weight:600;color:var(--ink)}
+.rulehint p{margin:4px 0 0;font-size:13px;line-height:19px;color:var(--ink2)}

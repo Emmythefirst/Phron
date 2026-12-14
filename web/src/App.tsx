@@ -54,7 +54,7 @@ export default function App() {
           {screen === "insights" && <Insights />}
           {route.name === "rule" && address && <RuleDetail rule={route.rule} />}
           {screen === "you" && <You />}
-          {screen === "rules" && <RulesScreen shared={route.name === "rules" ? route.set : undefined} />}
+          {screen === "rules" && <RulesScreen />}
           {screen === "email" && <EmailScreen />}
           {screen === "digest" && <Digest week={route.name === "digest" ? route.week : undefined} />}
         </Screen>

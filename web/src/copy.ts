@@ -17,6 +17,22 @@ export const RULE_LABEL: Record<RuleKey, { name: string; help: string; unit: Rul
   minLiquidityUsd: { name: "Token liquidity", help: "Each token's biggest pool must hold at least this many dollars", unit: "$" },
   maxAuthorityPct: { name: "Creator control", help: "The most of your wallet in tokens whose creator can still mint or freeze", unit: "%" },
 };
+/** The longer "why", shown when the pointer rests on a rule. Plain words, facts only, never what to do. */
+export const RULE_WHY: Record<RuleKey, string> = {
+  maxSingleTokenPct: "If one token is most of your wallet, its price is your price. SOL and stablecoins do not count toward this.",
+  minUsdcPct: "Stablecoins aim to stay worth about $1, so this is your set-aside cash. USDC and USDT count together.",
+  minTokenAgeDays: "A brand-new token has no record yet. This counts the days since its first trading pool opened.",
+  maxTop10Pct: "When a few wallets own most of a token, one of them selling can move the price a long way.",
+  maxExitCostPct: "A listed value is not what you get when you sell. This compares a real sell quote with it. No route counts as broken.",
+  maxSwapsPerWeek: "Each swap costs something. This counts your swaps in the last seven days.",
+  maxTradeUsd: "Caps how much you move in one go.",
+  maxBuyAfterRisePct: "Flags a buy made right after a sharp jump, using the day before's prices.",
+  maxTokenCount: "The more small tokens you hold, the harder each is to follow.",
+  maxLongTailPct: "Counts all your tokens other than SOL and stablecoins together.",
+  minSolReserve: "Every transaction on Solana needs a little SOL. With none, you cannot sell or move anything.",
+  minLiquidityUsd: "The pool is the money available to buy a token from you. A small pool means a poor price when you sell.",
+  maxAuthorityPct: "Some creators can still make more of a token, or freeze your balance. This limits how much you hold in those.",
+};
 export const CORE_RULES: RuleKey[] = ["maxSingleTokenPct", "minUsdcPct", "minTokenAgeDays", "maxTop10Pct", "maxExitCostPct"];
 export const HABIT_RULES: RuleKey[] = ["maxSwapsPerWeek", "maxTradeUsd", "maxBuyAfterRisePct"];
 /** How the Rules screen groups them. Presets only describe the five core rules; every other rule keeps your own setting. */

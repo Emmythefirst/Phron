@@ -1,17 +1,16 @@
 import { useEffect, useMemo, useState } from "react";
 import { api } from "../api";
 import { Credit, Disclaimer, Gate, Top } from "../components/ui";
-import { CORE_RULES, RULE_CAP, RULE_GROUPS, RULE_INT, RULE_LABEL, RULE_ORDER, isLooser, limitText, type RuleUnit } from "../copy";
+import { CORE_RULES, RULE_CAP, RULE_GROUPS, RULE_INT, RULE_LABEL, RULE_ORDER, RULE_WHY, isLooser, limitText, type RuleUnit } from "../copy";
 import { dateLabel, pct } from "../format";
 import { useStore } from "../store";
 import { Sheet } from "../components/Sheet";
 import { CommitCard } from "../components/CommitCard";
-import { decodeRules, encodeRules } from "../ruleShare";
-import { go } from "../router";
+import { RuleHint } from "../components/RuleHint";
 import type { Review, Rules, RuleKey } from "../types";
 
-export default function RulesScreen({ shared }: { shared?: string }) {
-  return <Gate>{(r) => <View r={r} shared={shared} />}</Gate>;
+export default function RulesScreen() {
+  return <Gate>{(r) => <View r={r} />}</Gate>;
 }
 
 const DEFAULTS: Record<RuleKey, number> = {
@@ -24,7 +23,7 @@ const sameCore = (a: Rules, b: Rules) => CORE_RULES.every((k) => (a[k] ?? null) 
 const same = (a: Rules, b: Rules) => RULE_ORDER.every((k) => (a[k] ?? null) === (b[k] ?? null));
 const UNIT_LABEL: Record<RuleUnit, string> = { "%": "%", days: "days", swaps: "swaps", $: "USD", tokens: "tokens", SOL: "SOL" };
 
-function View({ r, shared }: { r: Review; shared?: string }) {
+function View({ r }: { r: Review }) {
   const { address, isOwner, ensureSession, reload, say, previewPreset } = useStore();
   const [presets, setPresets] = useState<Record<string, Rules> | null>(null);
   // the inputs show what you last saved: a looser set that starts tomorrow is shown, with a note about today
@@ -36,11 +35,6 @@ function View({ r, shared }: { r: Review; shared?: string }) {
   const [err, setErr] = useState<string | null>(null);
   const dirty = !same(rules, saved);
   const [library, setLibrary] = useState(false);
-  const incoming = shared ? decodeRules(shared) : null;
-  const share = async () => {
-    const url = window.location.origin + window.location.pathname + "#/rules?set=" + encodeRules(rules);
-    try { await navigator.clipboard.writeText(url); say("Link copied. Anyone who opens it can try your rules."); } catch { say("Could not copy the link."); }
-  };
 
   useEffect(() => { api.presets().then(setPresets).catch(() => {}); }, []);
   useEffect(() => { const t = r.ruleLock?.pending?.rules ?? r.rules; setRules(t); setSaved(t); }, [r.rules, r.ruleLock]);
@@ -65,7 +59,8 @@ function View({ r, shared }: { r: Review; shared?: string }) {
     const on = v != null;
     const max = RULE_CAP[k];
     return (
-      <div key={k} className="row" style={{ minHeight: 62 }}>
+      <RuleHint key={k} title={meta.name} text={RULE_WHY[k]}>
+      <div className="row" style={{ minHeight: 62 }}>
         <a className="grow1 rule-link" href={`#/rules/${k}`}><div className="rt">{meta.name}</div><div className="rs">{meta.help}</div></a>
         <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
           <input className="rowinput" style={{ width: Math.min(150, Math.max(72, 30 + String(v ?? "").length * 11)) }} type="number" inputMode="decimal" min={0} max={max} value={on ? v : ""} disabled={!on} aria-label={`${meta.name} limit in ${UNIT_LABEL[meta.unit]}`}
@@ -74,6 +69,7 @@ function View({ r, shared }: { r: Review; shared?: string }) {
         </div>
         <button className={on ? "sw on" : "sw"} role="switch" aria-checked={on} aria-label={`${meta.name} on or off`} onClick={() => set(k, on ? null : DEFAULTS[k])} />
       </div>
+      </RuleHint>
     );
   };
 
@@ -111,31 +107,7 @@ function View({ r, shared }: { r: Review; shared?: string }) {
 
         <div className="rulebar">
           <button className="btn btn-secondary btn-sm auto" onClick={() => setLibrary(true)} aria-haspopup="dialog">Add a rule</button>
-          <button className="btn btn-ghost btn-sm auto" onClick={share}>Copy a link to my rules</button>
         </div>
-
-        {shared && (
-          <section className="card sharedbox" aria-live="polite">
-            {incoming ? (
-              <>
-                <div className="rt">Someone shared these rules with you</div>
-                <div className="sharedlist">
-                  {RULE_ORDER.filter((k) => incoming[k] != null).map((k) => <div key={k} className="rs">{RULE_LABEL[k].name}: {limitText(k, incoming[k] as number).toLowerCase()}</div>)}
-                </div>
-                <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 12 }}>
-                  <button className="btn btn-primary btn-sm auto" onClick={() => { setRules(incoming); go("/rules"); say("Loaded. Save them to keep them."); }}>Use these rules</button>
-                  <button className="btn btn-ghost btn-sm auto" onClick={() => go("/rules")}>Not now</button>
-                </div>
-                <p className="cap" style={{ margin: "10px 0 0" }}>Nothing changes until you save. A shared set is only numbers, never a wallet.</p>
-              </>
-            ) : (
-              <>
-                <div className="rt">That link is not a valid rule set.</div>
-                <button className="btn btn-ghost btn-sm auto" style={{ marginTop: 8 }} onClick={() => go("/rules")}>Dismiss</button>
-              </>
-            )}
-          </section>
-        )}
 
         {pending && waiting.length > 0 && (
           <section className="card sharedbox" aria-live="polite">

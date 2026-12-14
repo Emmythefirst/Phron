@@ -25,7 +25,7 @@ export const TOUR: { to: string; title: string; line: string; body: string }[] =
   { to: "/home", title: "Overview", line: "Your week at a glance.", body: "First, what your holdings did this week and which tokens moved it. Below that, how often you stayed inside your own limits." },
   { to: "/portfolio", title: "Portfolio", line: "What you hold, and what it would sell for.", body: "Paper value is not exit value. Each token shows a real sell quote, or says plainly that no route was found." },
   { to: "/insights", title: "Insights", line: "What Phron noticed.", body: "Patterns in your own history: which rule slips most, which days, and how this week compares with the last." },
-  { to: "/rules", title: "Rules", line: "This is where you decide.", body: "Set limits for size, cash and exit cost. Phron never says what to buy or sell. It only checks the rules you set." },
+  { to: "/rules", title: "Rules", line: "This is where you decide.", body: "Set limits for size, cash and exit cost, then save them. You can also commit them to Solana, as proof of what you agreed to. Phron never says what to buy or sell." },
 ];
 
 const DAY = 86400;
