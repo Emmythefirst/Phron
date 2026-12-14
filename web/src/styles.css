@@ -291,14 +291,13 @@ button,[role="button"],.tab,.seg button,.opt,.sw,.btn{-webkit-user-select:none;u
 @media (pointer:coarse){.field-wrap input.sans{font-size:16px}}
 
 /* rules, options and email: two columns on desktop, the same order on a phone */
-.cols-rules,.cols-opt,.cols-mail{margin-top:16px}
-.col-r-rules,.col-r-opt,.col-r-mail{margin-top:16px}
+.cols-rules,.cols-opt{margin-top:16px}
+.col-r-rules,.col-r-opt{margin-top:16px}
 @media (min-width:900px){
-  .cols-rules,.cols-opt,.cols-mail{margin-top:28px}
+  .cols-rules,.cols-opt{margin-top:28px}
   .cols-rules{grid-template-columns:minmax(0,7fr) minmax(0,5fr)}
   .cols-opt{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}
-  .cols-mail{grid-template-columns:minmax(0,6fr) minmax(0,6fr)}
-  .col-r-rules,.col-r-opt,.col-r-mail{margin-top:0;position:sticky;top:84px}
+  .col-r-rules,.col-r-opt{margin-top:0;position:sticky;top:84px}
   .noroute{max-width:560px}
 }
 

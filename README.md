@@ -29,7 +29,7 @@ Built for the **CoinGecko x Superteam "Long Tail" hackathon**, Consumer Apps tra
 - **A weekly review that adds up.** Start value, deposits, and holdings reach today's total, with the identity checked in tests. Trading is split into "if you had changed nothing", "your trades before costs" and swap costs, and labelled hindsight. Locked-in and on-paper results are shown separately.
 - **Options, not advice.** For a rule breach Phron shows trim, sell half and sell all, each with the quote, the exit cost and which rules would change. If you choose one, the server builds an unsigned Jupiter swap, simulates it, and your own wallet approves it. Leaving it as it is is always an option.
 - **Plain-words summary.** Claude Haiku rewrites the already-calculated numbers into a few sentences. The text is rejected and replaced by a deterministic template if it contains any number that is not in the verified facts, or advice words such as "should", "safe" or "recommend".
-- **Email.** A weekly review that leads with what your holdings did and what moved it, then rule-days and what started each break, through Resend. Rule-break alerts are off unless you turn them on, and never more than one a day.
+- **Email.** A weekly review that leads with what your holdings did and what moved it, then rule-days and what started each break, sent from a Gmail account or through Resend. Rule-break alerts are off unless you turn them on, and never more than one a day.
 - **Habit rules.** Three optional rules that look at what you do, not what you hold: a cap on swaps in any seven days, a cap on the size of a single swap, and no buying a token that jumped the day before. They add a fourth ring, *Habits*. Days whose window reaches back past the history Phron has stay unknown.
 - **Your history, not just today.** A scrubber and calendar let you look back over eight weeks, tap any day to see how each rule did, and play the weeks back. Insights turns the history into a weekly reflection, a weekday pattern and your strongest and weakest rule, all plain arithmetic with no AI guesswork.
 - **Rule library.** Add any rule from the library. Rest the pointer on a rule and a short card says why it exists.
@@ -136,7 +136,7 @@ The week maths, in one line each: performance = end value − start value − ne
 
 ## Privacy
 
-Reading a wallet needs only its public address. Phron stores data only for wallets that sign in: saved rules, daily rule checks, an optional email, and the reports it sent. **Delete everything Phron stores about me** on the Email screen removes it all in one step.
+Reading a wallet needs only its public address. Phron stores data only for wallets that sign in: saved rules, daily rule checks, an optional email, and the reports it sent. **Delete everything Phron stores about me** on the You tab removes it all in one step.
 
 Token logos load straight from CoinGecko's image servers, with no referrer sent, so CoinGecko sees your browser fetch them. If a logo is missing or fails, Phron shows the token's initial instead.
 

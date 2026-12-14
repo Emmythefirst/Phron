@@ -65,7 +65,7 @@ CREATE TABLE IF NOT EXISTS reports (
 CREATE TABLE IF NOT EXISTS outbox (
   id         BIGSERIAL PRIMARY KEY,
   wallet     TEXT NOT NULL REFERENCES wallets(address) ON DELETE CASCADE,
-  kind       TEXT NOT NULL,          -- 'weekly' | 'alert' | 'test'
+  kind       TEXT NOT NULL,          -- 'weekly' | 'alert'
   day        DATE NOT NULL,
   to_email   TEXT NOT NULL,
   subject    TEXT NOT NULL,

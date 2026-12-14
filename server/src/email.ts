@@ -66,28 +66,12 @@ export async function deliver({ to, subject, text, html }: Message): Promise<"se
   }
 }
 
-// A sample goes to whatever address was typed, so cap them: one a day per address, and a ceiling
-// that leaves room in the sender's daily quota for the real emails. Kept in memory on purpose:
-// deleting a wallet's data must not reset it, and nothing about the address is stored.
-const SAMPLES_PER_DAY = 40;
-let sampleDay = "";
-const sampled = new Set<string>();
-
-export function takeSample(to: string, day: string): boolean {
-  if (day !== sampleDay) { sampleDay = day; sampled.clear(); }
-  const k = to.toLowerCase();
-  if (sampled.has(k) || sampled.size >= SAMPLES_PER_DAY) return false;
-  sampled.add(k);
-  return true;
-}
-export const releaseSample = (to: string) => void sampled.delete(to.toLowerCase());
-
 /**
  * Queue (once per wallet, kind and UTC day) and send. With no sender set up the message is kept as 'dry_run'
  * so the flow can be demonstrated and inspected without sending real mail.
  */
 export async function queueAndSend(opts: {
-  wallet: string; kind: "weekly" | "alert" | "test"; day: string; to: string; subject: string; text: string; html: string;
+  wallet: string; kind: "weekly" | "alert"; day: string; to: string; subject: string; text: string; html: string;
 }): Promise<"sent" | "dry_run" | "failed" | "duplicate"> {
   const ins = await db().query(
     `INSERT INTO outbox(wallet,kind,day,to_email,subject,body) VALUES ($1,$2,$3,$4,$5,$6)

@@ -76,7 +76,7 @@ html[data-theme="dark"] .b-warn{background:transparent;color:#E9B765}
   .panelwrap .row{min-height:44px;padding:6px 14px}
   .panelwrap .btn{width:auto;height:34px;padding:0 14px;font-size:13px}
   .panelwrap .col-r-rules>.btn{width:100%}
-  .panelwrap .col-l,.panelwrap .col-r-rules,.panelwrap .col-r-mail,.panelwrap .col-r-opt{top:62px}
+  .panelwrap .col-l,.panelwrap .col-r-rules,.panelwrap .col-r-opt{top:62px}
   .toast{bottom:24px}
 }
 

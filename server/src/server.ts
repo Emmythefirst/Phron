@@ -17,9 +17,6 @@ import { previewSwap, scenario } from "./options.ts";
 import { CURRENCIES, Currency, usdTo } from "./data/fx.ts";
 import { ATTRIBUTION } from "./attribution.ts";
 import { db } from "./db/db.ts";
-import { queueAndSend, releaseSample, takeSample, weeklyEmail } from "./email.ts";
-import { weeklySummary } from "./weekly.ts";
-import { isoDay } from "./review.ts";
 
 const app = express();
 app.set("trust proxy", 1);
@@ -121,12 +118,6 @@ app.get("/api/narration/:address", limit(10), wrap(async (req, res) => {
 app.get("/api/rules/:address", wrap(async (req, res) => {
   const a = addr(req, res); if (!a) return;
   res.json(await getRules(a));
-}));
-
-// the words of the weekly email, so the preview in the app is exactly what would be sent
-app.get("/api/weekly-email/:address", limit(30), wrap(async (req, res) => {
-  const a = addr(req, res); if (!a) return;
-  res.json(weeklySummary(await getReview(a)));
 }));
 
 // ---- the rulebook written to Solana by the person's own wallet ----
@@ -237,23 +228,6 @@ app.put("/api/email/:address", requireOwner, wrap(async (req, res) => {
 app.get("/api/email/:address", requireOwner, wrap(async (req, res) => {
   const { rows } = await db().query("SELECT email, email_weekly AS weekly, email_alerts AS alerts FROM wallets WHERE address=$1", [String(req.params.address)]);
   res.json({ email: rows[0]?.email ?? null, weekly: rows[0]?.weekly ?? true, alerts: rows[0]?.alerts ?? false });
-}));
-
-// Sends the weekly email to the address the owner saved, so they can see exactly what it looks like.
-// Nothing proves the address is theirs, so only one sample a day can reach it.
-app.post("/api/email/:address/test", requireOwner, limit(3), wrap(async (req, res) => {
-  const a = String(req.params.address);
-  const { rows } = await db().query("SELECT email FROM wallets WHERE address=$1", [a]);
-  const to = rows[0]?.email as string | undefined;
-  if (!to) return res.status(400).json({ error: "Save an email address first." });
-  const m = weeklyEmail(weeklySummary(await getReview(a)), process.env.APP_URL ?? "http://localhost:5173", a);
-  const today = isoDay(Math.floor(Date.now() / 1000));
-  if (!takeSample(to, today)) return res.json({ status: "limit", to });
-  // a sample that never went out can be tried again; a sent one holds the wallet's place for the day
-  await db().query("DELETE FROM outbox WHERE wallet=$1 AND kind='test' AND day=$2 AND status IN ('failed','dry_run')", [a, today]);
-  const status = await queueAndSend({ wallet: a, kind: "test", day: today, to, ...m, subject: `[Sample] ${m.subject}` });
-  if (status !== "sent") releaseSample(to);
-  res.json({ status: status === "duplicate" ? "limit" : status, to });
 }));
 
 app.delete("/api/me/:address", requireOwner, wrap(async (req, res) => {

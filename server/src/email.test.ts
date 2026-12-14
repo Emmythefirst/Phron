@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createServer, type Server } from "node:http";
-import { deliver, releaseSample, takeSample } from "./email.ts";
+import { deliver } from "./email.ts";
 
 // Stands in for Apps Script, which answers a POST with a redirect to the real reply.
 let server: Server;
@@ -41,19 +41,5 @@ describe("deliver", () => {
     vi.stubEnv("MAIL_RELAY_URL", "");
     vi.stubEnv("RESEND_API_KEY", "");
     expect(await deliver(mail)).toBe("dry_run");
-  });
-});
-
-describe("sample limit", () => {
-  it("allows one a day per address, and frees it if the send fails", () => {
-    expect(takeSample("A@x.com", "2026-12-14")).toBe(true);
-    expect(takeSample("a@x.com", "2026-12-14")).toBe(false);
-    releaseSample("a@x.com");
-    expect(takeSample("a@x.com", "2026-12-14")).toBe(true);
-    expect(takeSample("a@x.com", "2026-12-15")).toBe(true);
-  });
-  it("has a daily ceiling", () => {
-    const results = Array.from({ length: 41 }, (_, i) => takeSample(`${i}@x.com`, "2026-12-20"));
-    expect(results.filter(Boolean)).toHaveLength(40);
   });
 });
