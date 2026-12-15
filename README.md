@@ -8,6 +8,8 @@ Built for the **CoinGecko x Superteam "Long Tail" hackathon**, Consumer Apps tra
 
 **Live app:** https://phron-production.up.railway.app
 
+**Demo video:** https://www.loom.com/share/393e6ebda17a46629dd1a4f77c4f0d4c
+
 | Overview: the week's money and which tokens moved it | Weekly review: what was added, what was gained or lost, what moved it |
 | --- | --- |
 | ![Overview](docs/screenshots/1-overview.png) | ![Weekly review](docs/screenshots/2-weekly-review.png) |
