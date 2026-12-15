@@ -90,7 +90,9 @@ export async function renderWeekCard(r: Review): Promise<Blob> {
     });
   });
   text("Did your wallet keep to your own rules?", W / 2, 1262, sans(500, 30), INK, "center");
-  text(SITE, W / 2, 1330, mono(500, 28), CREAM, "center");
+  // the address on the left; CoinGecko's credit on the right, since the rule-days come from its data
+  text(SITE, X, 1330, mono(500, 28), CREAM);
+  text("Powered by CoinGecko API", W - X, 1330, sans(500, 26), CREAM, "right");
 
   return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("Could not draw the card."))), "image/png"));
 }
